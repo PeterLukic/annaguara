@@ -6,6 +6,7 @@ import {useRef, useState, type FormEvent} from "react";
 
 import {useAdminDemo} from "@/components/admin/admin-demo-shell";
 import {buttonStyles} from "@/components/ui/button-styles";
+import {SelectField} from "@/components/ui/select-field";
 import {addDays, demoServices, displayDate, type DemoSlot} from "@/lib/demo/data";
 
 const bySlotTime = (a: DemoSlot, b: DemoSlot) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
@@ -70,12 +71,12 @@ export function DemoAvailability() {
           </label>
           <label className="block min-w-0 sm:col-span-2 xl:col-span-1">
             <span className="field-label">{t("service")}</span>
-            <select className="field-input min-w-0" onChange={(event) => {
+            <SelectField onChange={(event) => {
               const service = demoServices.find((item) => item.id === event.target.value);
               if (service) setDraft({...draft, serviceId: service.id});
             }} value={draft.serviceId}>
               {demoServices.map((service) => <option key={service.id} value={service.id}>{services(`${service.id}Name`)}</option>)}
-            </select>
+            </SelectField>
           </label>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-3">

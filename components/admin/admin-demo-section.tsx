@@ -9,6 +9,7 @@ import {useAdminDemo} from "@/components/admin/admin-demo-shell";
 import {DemoAvailability} from "@/components/admin/demo-availability";
 import {DemoCalendar} from "@/components/demo/calendar";
 import {buttonStyles} from "@/components/ui/button-styles";
+import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import type {DemoAdminSection} from "@/lib/demo/admin-sections";
 import {addDays, demoServices, displayDate, type DemoSlot} from "@/lib/demo/data";
@@ -122,9 +123,9 @@ function Reservations() {
     <section className="demo-panel">
       <label className="mb-5 block max-w-xs">
         <span className="field-label">{t("statusFilter")}</span>
-        <select className="field-input" onChange={(event) => setFilter(event.target.value)} value={filter}>
+        <SelectField onChange={(event) => setFilter(event.target.value)} value={filter}>
           {["all", "confirmed", "pending"].map((item) => <option key={item} value={item}>{t(item)}</option>)}
-        </select>
+        </SelectField>
       </label>
       <ul className="divide-y divide-[#493426]/12">
         {exampleReservations.filter((reservation) => filter === "all" || reservation.status === filter).map((reservation) => (

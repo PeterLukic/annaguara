@@ -157,6 +157,21 @@ body:has(dialog[open]) {
   border-color: #9c3d2c;
 }
 
+.field-input--select {
+  padding-right: 48px;
+}
+
+.field-input:is([type="date"], [type="time"]) {
+  padding-right: 20px;
+}
+
+@media (forced-colors: active) {
+  .field-input--select:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
 .field-error {
   color: #842f22;
   font-size: 0.8125rem;

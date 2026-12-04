@@ -7,6 +7,7 @@ import {z} from "zod";
 
 import {DemoCalendar} from "@/components/demo/calendar";
 import {buttonStyles} from "@/components/ui/button-styles";
+import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import {addDays, demoServices, demoSlotsFor, displayDate, type DemoService} from "@/lib/demo/data";
 
@@ -107,7 +108,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
           <div className="space-y-6">
             <label className="block">
               <span className="field-label">{t("service")}</span>
-              <select className="field-input" onChange={(event) => {
+              <SelectField onChange={(event) => {
                 const nextService = demoServices.find((item) => item.id === event.target.value);
                 if (!nextService) return;
                 setServiceId(nextService.id);
@@ -117,7 +118,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
                 {demoServices.map((item) => (
                   <option key={item.id} value={item.id}>{serviceText(`${item.id}Name`)} · {demo("minutes", {count: item.duration})}</option>
                 ))}
-              </select>
+              </SelectField>
             </label>
             <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(10rem,0.7fr)]">
               <DemoCalendar
