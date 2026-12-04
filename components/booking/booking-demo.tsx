@@ -5,7 +5,7 @@ import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 import {z} from "zod";
 
-import {BankTransferPreview, PaymentOptions, PaymentSummary} from "@/components/booking/payment-preview";
+import {PaymentOptions, PaymentSummary} from "@/components/booking/payment-preview";
 import {DemoCalendar} from "@/components/demo/calendar";
 import {usePaymentDemo} from "@/components/demo/payment-demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
@@ -91,9 +91,6 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
 
   const paymentSummary = method && (
     <PaymentSummary complete={stage === "complete"} deposit={deposit} method={method} plan={paymentPlan} price={service.priceCents} />
-  );
-  const transferPreview = method === "transfer" && date && (
-    <BankTransferPreview amount={paymentPlan === "deposit" ? deposit : service.priceCents} date={date} service={name} settings={settings} today={today} />
   );
 
   const summary = (
@@ -224,7 +221,6 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
               setMethod(value);
               if (value === "appointment") setPlan("full");
             }} onPlan={setPlan} plan={paymentPlan} price={service.priceCents} settings={settings} />
-            {paymentAvailable && transferPreview}
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
               <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => navigate("review")} type="button">{t("continue")}</button>
@@ -258,7 +254,6 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
                 <p className="mt-4 text-sm">{paymentText("bookingReference")} <strong>{reference}</strong></p>
               </div>
               {paymentSummary}
-              {transferPreview}
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
               <button className={buttonStyles()} onClick={() => {

@@ -7,9 +7,8 @@ import {usePaymentDemo} from "@/components/demo/payment-demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
-import {bankExamples, initialPaymentSettings, paymentMethods, type PaymentSettings} from "@/lib/demo/payments";
+import {initialPaymentSettings, paymentMethods, type PaymentSettings} from "@/lib/demo/payments";
 
-const bankFields = ["beneficiary", "iban", "bankName", "reference"] as const;
 const languages = {sl: "Slovenščina", en: "English"} as const;
 
 export function DemoPaymentSettings() {
@@ -18,8 +17,7 @@ export function DemoPaymentSettings() {
   const [draft, setDraft] = useState(settings);
   const [percentage, setPercentage] = useState(String(settings.depositPercent));
   const [fixed, setFixed] = useState((settings.depositFixedCents / 100).toFixed(2));
-  const [deadline, setDeadline] = useState(String(settings.deadlineDays));
-  const [feedback, setFeedback] = useState<"settingsSaved" | "settingsReset" | "invalidAmount" | "invalidDeadline">();
+  const [feedback, setFeedback] = useState<"settingsSaved" | "settingsReset" | "invalidAmount">();
 
   function change(values: Partial<PaymentSettings>) {
     setDraft((current) => ({...current, ...values}));
@@ -28,12 +26,6 @@ export function DemoPaymentSettings() {
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const days = Number(deadline);
-    if (!/^\d+$/.test(deadline) || days < 1 || days > 30) {
-      setFeedback("invalidDeadline");
-      return;
-    }
-
     const percent = Number(percentage);
     const amount = Math.round(Number(fixed.replace(",", ".")) * 100);
     const validPercent = /^\d+$/.test(percentage) && percent >= 1 && percent <= 99;
@@ -44,7 +36,7 @@ export function DemoPaymentSettings() {
     }
 
     setSettings({
-      ...draft, deadlineDays: days,
+      ...draft,
       depositPercent: validPercent ? percent : settings.depositPercent,
       depositFixedCents: validFixed ? amount : settings.depositFixedCents,
     });
@@ -55,12 +47,11 @@ export function DemoPaymentSettings() {
     setDraft(initialPaymentSettings);
     setPercentage(String(initialPaymentSettings.depositPercent));
     setFixed((initialPaymentSettings.depositFixedCents / 100).toFixed(2));
-    setDeadline(String(initialPaymentSettings.deadlineDays));
     setSettings(initialPaymentSettings);
     setFeedback("settingsReset");
   }
 
-  const isError = feedback === "invalidAmount" || feedback === "invalidDeadline";
+  const isError = feedback === "invalidAmount";
   return (
     <section className="demo-panel mt-6" id="payment-settings">
       <h2 className="font-serif text-3xl">{t("settingsTitle")}</h2>
@@ -75,11 +66,11 @@ export function DemoPaymentSettings() {
                 {t(method)}
               </label>
             ))}
-            <label className="flex min-h-11 items-center gap-2 rounded-xl border border-[#493426]/12 bg-white px-3 text-sm">
-              <input checked={draft.depositEnabled} className="accent-[#493426]" onChange={(event) => change({depositEnabled: event.target.checked})} type="checkbox" />
-              {t("enableDeposit")}
-            </label>
           </div>
+          <label className="mt-4 flex min-h-11 items-center gap-2 border-t border-[#493426]/12 pt-3 text-sm">
+            <input checked={draft.depositEnabled} className="accent-[#493426]" onChange={(event) => change({depositEnabled: event.target.checked})} type="checkbox" />
+            {t("enableDeposit")}
+          </label>
           {draft.depositEnabled && (
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="min-w-0">
@@ -99,37 +90,15 @@ export function DemoPaymentSettings() {
           )}
         </fieldset>
 
-        <fieldset className="rounded-2xl border border-[#493426]/12 p-4">
-          <legend className="px-2 font-semibold">{t("bankSettings")}</legend>
-          <p className="mb-4 text-sm leading-6 text-[#68584d]">{t("fictionalBank")}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {bankFields.map((field) => (
-              <label className="min-w-0" key={field}>
-                <span className="field-label">{t(field)}</span>
-                <SelectField onChange={(event) => change({bank: {...draft.bank, [field]: Number(event.target.value)}})} value={draft.bank[field]}>
-                  {bankExamples[field].map((value, index) => <option key={value} value={index}>{value}</option>)}
-                </SelectField>
-              </label>
-            ))}
-            <label>
-              <span className="field-label">{t("deadlineDays")}</span>
-              <input aria-invalid={feedback === "invalidDeadline"} className="field-input" inputMode="numeric" maxLength={2} onChange={(event) => {setDeadline(event.target.value); setFeedback(undefined);}} value={deadline} />
+        <fieldset className="grid gap-4 rounded-2xl border border-[#493426]/12 p-4 sm:grid-cols-2">
+          <legend className="px-2 font-semibold">{t("policy")}</legend>
+          {(["sl", "en"] as const).map((language) => (
+            <label className="min-w-0" key={language}>
+              <span className="field-label">{languages[language]}</span>
+              <textarea autoComplete="off" className="field-input resize-y" lang={language} maxLength={500} onChange={(event) => change({policy: {...draft.policy, [language]: event.target.value}})} placeholder={t("exampleTextOnly")} rows={3} value={draft.policy[language]} />
             </label>
-          </div>
-          <p className="mt-3 text-sm leading-6 text-[#68584d]">{t("deadlineNote")}</p>
+          ))}
         </fieldset>
-
-        {(["instructions", "policy"] as const).map((field) => (
-          <fieldset className="grid gap-4 rounded-2xl border border-[#493426]/12 p-4 sm:grid-cols-2" key={field}>
-            <legend className="px-2 font-semibold">{t(field)}</legend>
-            {(["sl", "en"] as const).map((language) => (
-              <label className="min-w-0" key={language}>
-                <span className="field-label">{languages[language]}</span>
-                <textarea autoComplete="off" className="field-input resize-y" lang={language} maxLength={500} onChange={(event) => change({[field]: {...draft[field], [language]: event.target.value}})} placeholder={t("exampleTextOnly")} rows={3} value={draft[field][language]} />
-              </label>
-            ))}
-          </fieldset>
-        ))}
         <div className="flex flex-wrap items-center gap-3">
           <button className={buttonStyles()} type="submit">{t("saveSettings")}</button>
           <button className={buttonStyles("secondary")} onClick={restore} type="button">{t("resetSettings")}</button>

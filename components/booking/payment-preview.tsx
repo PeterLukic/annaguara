@@ -1,14 +1,28 @@
 "use client";
 
-import {Banknote, CreditCard, Landmark, QrCode} from "lucide-react";
+import {Circle, CircleCheck, CreditCard, Wallet} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 
-import {displayDate} from "@/lib/demo/data";
-import {bankExamples, depositFor, euros, paymentMethods, transferDeadline, type PaymentMethod, type PaymentPlan, type PaymentSettings} from "@/lib/demo/payments";
+import {depositFor, euros, paymentMethods, type PaymentMethod, type PaymentPlan, type PaymentSettings} from "@/lib/demo/payments";
 
-const icons = {card: CreditCard, transfer: Landmark, appointment: Banknote};
-const cardBrands = ["Visa", "Mastercard", "Apple Pay", "Google Pay"];
+const icons = {card: CreditCard, appointment: Wallet};
 
+function CardBrands() {
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+      <span className="font-bold italic text-[#1a3480]">Visa</span>
+      <span className="inline-flex items-center gap-1">
+        <span aria-hidden="true" className="inline-flex">
+          <span className="size-3 rounded-full bg-[#d91e2c]" />
+          <span className="-ml-1 size-3 rounded-full bg-[#ec942c]/90" />
+        </span>
+        Mastercard
+      </span>
+      <span>Apple Pay</span>
+      <span>Google Pay</span>
+    </span>
+  );
+}
 export function PaymentOptions({settings, price, method, plan, onMethod, onPlan}: {
   settings: PaymentSettings;
   price: number;
@@ -31,20 +45,18 @@ export function PaymentOptions({settings, price, method, plan, onMethod, onPlan}
         <div className="grid gap-3">
           {methods.map((item) => {
             const Icon = icons[item];
+            const Indicator = item === method ? CircleCheck : Circle;
             return (
               <label className="block cursor-pointer" key={item}>
                 <input checked={item === method} className="peer sr-only" name="demo-payment-method" onChange={() => onMethod(item)} type="radio" value={item} />
-                <span className="flex items-start gap-3 rounded-2xl border border-[#493426]/18 p-4 hover:bg-[#fff8ee] peer-checked:border-[#8c5c45] peer-checked:bg-[#f7ebd8] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
-                  <Icon aria-hidden="true" className="mt-0.5 shrink-0 text-[#79523b]" size={20} />
-                  <span className="min-w-0">
+                <span className="flex items-center gap-3 rounded-2xl border border-[#493426]/18 bg-white p-3.5 hover:bg-[#fff8ee] peer-checked:border-[#8c5c45] peer-checked:bg-[#fffaf3] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 sm:p-4">
+                  <Icon aria-hidden="true" className="shrink-0 text-[#92543b]" size={20} />
+                  <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{t(item)}</span>
                     <span className="mt-1 block text-sm leading-6 text-[#68584d]">{t(`${item}Hint`)}</span>
-                    {item === "card" && (
-                      <span className="mt-2 flex flex-wrap gap-1.5">
-                        {cardBrands.map((brand) => <span className="rounded-md border border-[#493426]/12 bg-white px-2 py-1 text-xs font-medium" key={brand}>{brand}</span>)}
-                      </span>
-                    )}
+                    {item === "card" && <CardBrands />}
                   </span>
+                  <Indicator aria-hidden="true" className="shrink-0 text-[#92543b]" size={17} />
                 </span>
               </label>
             );
@@ -52,7 +64,7 @@ export function PaymentOptions({settings, price, method, plan, onMethod, onPlan}
         </div>
       </fieldset>
 
-      {method && method !== "appointment" && (
+      {method === "card" && (
         <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-semibold">{t("paymentPlan")}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -80,7 +92,7 @@ export function PaymentSummary({price, method, plan, deposit, complete}: {
   const t = useTranslations("Payments");
   const locale = useLocale();
   const firstAmount = plan === "deposit" ? deposit : price;
-  const status = method === "transfer" ? "transferPending" : method === "appointment" ? "payableAtVisit"
+  const status = method === "appointment" ? "payableAtVisit"
     : complete ? "simulatedPaid" : "cardBeforeConfirmation";
 
   return (
@@ -102,42 +114,6 @@ export function PaymentSummary({price, method, plan, deposit, complete}: {
         <dt className="mt-1 border-t border-[#493426]/15 pt-2 font-semibold">{t("total")}</dt>
         <dd className="mt-1 border-t border-[#493426]/15 pt-2 text-right font-semibold">{euros(price, locale)}</dd>
       </dl>
-    </section>
-  );
-}
-
-export function BankTransferPreview({settings, amount, today, date, service}: {
-  settings: PaymentSettings; amount: number; today: string; date: string; service: string;
-}) {
-  const t = useTranslations("Payments");
-  const locale = useLocale();
-  const language = locale === "sl" ? "sl" : "en";
-  const rows = [
-    {label: "beneficiary", value: bankExamples.beneficiary[settings.bank.beneficiary]},
-    {label: "iban", value: bankExamples.iban[settings.bank.iban]},
-    {label: "bankName", value: bankExamples.bankName[settings.bank.bankName]},
-    {label: "reference", value: bankExamples.reference[settings.bank.reference]},
-    {label: "purpose", value: t("transferPurpose", {service})},
-    {label: "transferAmount", value: euros(amount, locale)},
-    {label: "deadline", value: displayDate(transferDeadline(today, date, settings.deadlineDays), locale)},
-  ];
-
-  return (
-    <section className="rounded-2xl border border-[#c9a96e]/50 bg-[#fff8ee] p-4 sm:p-5">
-      <h3 className="font-serif text-2xl">{t("instructionsTitle")}</h3>
-      <p className="mt-2 text-sm leading-6 text-[#68584d]">{t("fictionalBank")}</p>
-      <dl className="my-4 grid gap-3 sm:grid-cols-2">
-        {rows.map(({label, value}) => (
-          <div className="min-w-0" key={label}>
-            <dt className="text-sm text-[#68584d]">{t(label)}</dt>
-            <dd className="break-words font-medium">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="whitespace-pre-wrap break-words text-sm leading-6">{settings.instructions[language] || t("defaultInstructions")}</p>
-      <p className="mt-4 flex items-start gap-2 border-t border-[#493426]/12 pt-3 text-sm leading-6 text-[#68584d]">
-        <QrCode aria-hidden="true" className="mt-1 shrink-0" size={17} />{t("qrPlaceholder")}
-      </p>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import {Banknote, CalendarDays, CircleCheck, CreditCard, Landmark, RotateCcw, X} from "lucide-react";
+import {Banknote, CalendarDays, CircleCheck, Clock3, CreditCard, RotateCcw, X} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 
@@ -45,7 +45,7 @@ export function DemoPayments() {
     {label: "revenueMetric", value: euros(totals.revenue, locale), icon: Banknote},
     {label: "paidMetric", value: totals.paid, icon: CircleCheck},
     {label: "unpaidMetric", value: totals.unpaid, icon: CalendarDays},
-    {label: "transferMetric", value: totals.transfers, icon: Landmark},
+    {label: "pendingMetric", value: totals.pending, icon: Clock3},
     {label: "depositMetric", value: euros(totals.deposits, locale), icon: CreditCard},
     {label: "refundMetric", value: euros(totals.refunds, locale), icon: RotateCcw},
   ] as const;
@@ -157,7 +157,6 @@ function PaymentDetails({payment, onClose, onStatus}: {payment: DemoPayment; onC
   const [confirmRefund, setConfirmRefund] = useState(false);
   const [feedback, setFeedback] = useState<"statusUpdated" | "refundDone">();
   const refundable = payment.receivedCents - payment.refundedCents;
-  const transferAwaiting = payment.method === "transfer" && (payment.status === "pending" || payment.status === "unpaid");
 
   useEffect(() => {
     const element = dialog.current;
@@ -212,7 +211,6 @@ function PaymentDetails({payment, onClose, onStatus}: {payment: DemoPayment; onC
         </label>
         <div className="flex flex-wrap gap-2">
           <button className={buttonStyles()} disabled={payment.status === status} onClick={() => apply(status)} type="button">{t("saveStatus")}</button>
-          {transferAwaiting && <button className={buttonStyles("secondary")} onClick={() => apply(payment.plan === "deposit" ? "partiallyPaid" : "paid")} type="button">{t("markTransferPaid")}</button>}
           {refundable > 0 && <button aria-expanded={confirmRefund} className={buttonStyles("secondary")} onClick={() => {setConfirmRefund(!confirmRefund); setFeedback(undefined);}} type="button">{t("previewRefund")}</button>}
         </div>
         {confirmRefund && (

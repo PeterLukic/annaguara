@@ -1,28 +1,18 @@
 import {addDays, demoServices, type DemoService} from "@/lib/demo/data";
 
-export const paymentMethods = ["card", "transfer", "appointment"] as const;
+export const paymentMethods = ["card", "appointment"] as const;
 export const paymentStatuses = ["pending", "paid", "unpaid", "partiallyPaid", "refunded", "cancelled"] as const;
 export const firstDemoPaymentId = 1001;
 export type PaymentMethod = (typeof paymentMethods)[number];
 export type PaymentStatus = (typeof paymentStatuses)[number];
 export type PaymentPlan = "full" | "deposit" | "atAppointment";
 
-export const bankExamples = {
-  beneficiary: ["AnnaGuara DEMO A", "AnnaGuara DEMO B"],
-  iban: ["DEMO-SI-XXXX-A", "DEMO-SI-XXXX-B"],
-  bankName: ["Demo banka A", "Demo banka B"],
-  reference: ["DEMO-TRR-A", "DEMO-TRR-B"],
-} as const;
-
 export const initialPaymentSettings = {
-  methods: {card: true, transfer: true, appointment: true} satisfies Record<PaymentMethod, boolean>,
+  methods: {card: true, appointment: true} satisfies Record<PaymentMethod, boolean>,
   depositEnabled: true,
   depositKind: "percentage" as "percentage" | "fixed",
   depositPercent: 30,
   depositFixedCents: 1500,
-  bank: {beneficiary: 0, iban: 0, bankName: 0, reference: 0},
-  deadlineDays: 3,
-  instructions: {sl: "", en: ""},
   policy: {sl: "", en: ""},
 };
 
@@ -57,11 +47,6 @@ export function depositFor(priceCents: number, settings: PaymentSettings) {
   return amount > 0 && amount < priceCents ? amount : 0;
 }
 
-export function transferDeadline(today: string, appointment: string, days: number) {
-  const deadline = addDays(today, days);
-  return deadline < appointment ? deadline : appointment;
-}
-
 export function setExampleStatus(payment: DemoPayment, status: PaymentStatus): DemoPayment {
   if (status === "refunded") {
     if (payment.receivedCents <= payment.refundedCents) return payment;
@@ -74,7 +59,7 @@ export function setExampleStatus(payment: DemoPayment, status: PaymentStatus): D
 
 export function paymentFromBooking(payment: NewDemoPayment, reference: string): DemoPayment {
   const {serviceId, date, time, priceCents, method, plan, depositCents} = payment;
-  const status = method === "transfer" ? "pending" : method === "appointment" ? "unpaid"
+  const status = method === "appointment" ? "unpaid"
     : plan === "deposit" ? "partiallyPaid" : "paid";
   return setExampleStatus({
     reference, customer: null, serviceId, date, time, priceCents, method, plan, depositCents,
@@ -85,11 +70,11 @@ export function paymentFromBooking(payment: NewDemoPayment, reference: string): 
 export function seedDemoPayments(today: string) {
   const examples = [
     {customer: "Maja Primer", service: demoServices[0], method: "card", plan: "full", status: "paid"},
-    {customer: "Luka Vzorec", service: demoServices[3], method: "transfer", plan: "full", status: "pending"},
+    {customer: "Luka Vzorec", service: demoServices[3], method: "card", plan: "full", status: "pending"},
     {customer: "Nina Primer", service: demoServices[2], method: "card", plan: "deposit", status: "partiallyPaid"},
     {customer: "Ana Vzorec", service: demoServices[1], method: "appointment", plan: "atAppointment", status: "unpaid"},
     {customer: "Eva Primer", service: demoServices[3], method: "card", plan: "full", status: "refunded"},
-    {customer: "Tim Vzorec", service: demoServices[0], method: "transfer", plan: "full", status: "cancelled"},
+    {customer: "Tim Vzorec", service: demoServices[0], method: "appointment", plan: "atAppointment", status: "cancelled"},
   ] as const;
 
   return examples.map((item, index) => {
@@ -113,7 +98,7 @@ export function paymentMetrics(records: DemoPayment[]) {
     totals.deposits += Math.min(net, payment.depositCents);
     if (payment.status === "paid") totals.paid++;
     if (payment.status === "unpaid") totals.unpaid++;
-    if (payment.method === "transfer" && payment.status === "pending") totals.transfers++;
+    if (payment.status === "pending") totals.pending++;
     return totals;
-  }, {revenue: 0, refunds: 0, deposits: 0, paid: 0, unpaid: 0, transfers: 0});
+  }, {revenue: 0, refunds: 0, deposits: 0, paid: 0, unpaid: 0, pending: 0});
 }
