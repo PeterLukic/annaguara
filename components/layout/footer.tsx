@@ -1,0 +1,59 @@
+import {getTranslations} from "next-intl/server";
+
+import {Link} from "@/i18n/navigation";
+import {LotusMark} from "@/components/ui/lotus-mark";
+
+export async function Footer() {
+  const t = await getTranslations("Footer");
+  const nav = await getTranslations("Navigation");
+  const brand = await getTranslations("Brand");
+  const year = new Date().getFullYear();
+
+  return (
+    <footer className="bg-[#38271e] text-white">
+      <div className="mx-auto grid max-w-[1440px] gap-12 px-5 py-16 sm:px-8 md:grid-cols-2 lg:grid-cols-[1.3fr_0.7fr_0.7fr_0.9fr] lg:px-12 lg:py-20">
+        <div className="max-w-sm">
+          <Link className="inline-flex items-center gap-3" href="/">
+            <LotusMark className="h-10 w-10 text-[#d8b97d]" />
+            <span className="font-serif text-3xl">{brand("name")}</span>
+          </Link>
+          <p className="mt-5 leading-7 text-white/65">{t("description")}</p>
+          <p className="mt-4 font-serif text-xl italic text-[#edd7ad]">{brand("slogan")}</p>
+        </div>
+
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#d8b97d]">{t("explore")}</h2>
+          <ul className="mt-5 space-y-3 text-sm text-white/70">
+            <li><Link className="transition hover:text-white" href="/about">{nav("about")}</Link></li>
+            <li><Link className="transition hover:text-white" href="/services">{nav("services")}</Link></li>
+            <li><Link className="transition hover:text-white" href="/gallery">{nav("gallery")}</Link></li>
+            <li><Link className="transition hover:text-white" href="/contact">{nav("contact")}</Link></li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#d8b97d]">{t("legal")}</h2>
+          <ul className="mt-5 space-y-3 text-sm text-white/70">
+            <li><Link className="transition hover:text-white" href="/privacy">{t("privacy")}</Link></li>
+            <li><Link className="transition hover:text-white" href="/terms">{t("terms")}</Link></li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#d8b97d]">{t("social")}</h2>
+          <div aria-hidden="true" className="mt-5 flex gap-3 text-white/40">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-xs font-bold">IG</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 font-serif text-lg font-bold">f</span>
+          </div>
+          <p className="mt-4 text-sm leading-6 text-white/50">{t("socialPending")}</p>
+        </div>
+      </div>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-5 py-6 text-xs text-white/45 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
+          <p>© {year} AnnaGuara. {t("rights")}</p>
+          <p>{t("madeWith")}</p>
+        </div>
+      </div>
+    </footer>
+  );
+}
