@@ -30,13 +30,18 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 ## Current milestone — Owner-review prototype
 
 - [x] Add a bilingual booking preview with service preselection, calendar, example times,
-  fictional details, review, and a demonstration confirmation.
+  fictional details, payment selection, review, and a demonstration confirmation.
 - [x] Link all appointment calls to action to the booking page and add a discreet
   administration link in the footer.
 - [x] Add dashboard, calendar, availability, reservations, services, workshops, gallery,
   and settings views with fictional content.
 - [x] Let the owner add, edit, and delete example slots. Changes appear in the admin
   calendar and dashboard during the current session.
+- [x] Demonstrate card and wallet payment, bank transfer, and payment at the appointment using
+  example EUR prices. Show full payments, deposits, balances, and method-specific statuses.
+- [x] Add a fictional payments ledger with metrics, filters, status changes, and refund confirmation.
+- [x] Add shared in-memory payment settings for methods, deposits, deadlines, fictional bank presets,
+  bilingual instructions, and cancellation and refund policy. Refreshing restores the defaults.
 - [x] Provide a manual walkthrough for the owner.
 - [x] Validate the production build and smoke-check both locales, booking links,
   service preselection, administration routes, and the disabled contact endpoint.
@@ -74,6 +79,24 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 - [ ] Implement workshop CRUD, schedule, capacity, price, deadline, and registration management.
 - [ ] Enforce capacity atomically during concurrent registration attempts.
 - [ ] Run workshop capacity and registration tests.
+
+## Future production payments (deferred)
+
+- [ ] Record reservations, versioned prices, payment attempts, bank transfer references,
+  refunds, and reconciliation events in Supabase PostgreSQL with an auditable history.
+- [ ] Create Stripe Checkout sessions on the server. Validate the payable amount and currency against
+  the reservation, stored prices, and deposit rules before creating a session. Use idempotency
+  keys for payment creation and refund requests. [Stripe Checkout](https://docs.stripe.com/payments/checkout)
+- [ ] Verify webhook signatures against the raw request body. Deduplicate event IDs in the database
+  and reconcile status changes with the provider. Treat browser redirects as display-only signals.
+  [Stripe webhooks](https://docs.stripe.com/webhooks) · [Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment)
+- [ ] Design authorized bank-transfer reconciliation against actual account activity. Confirm the
+  business account, reference format, amount, and expiry rules before implementing Slovenian UPN QR.
+- [ ] Gate refunds behind administrator authorization. Validate the refundable amount, retain
+  a record of each request, and reconcile its outcome. [Stripe refunds](https://docs.stripe.com/refunds)
+- [ ] Agree on invoicing and fiscal verification for the Slovenian sole proprietorship with the owner,
+  accountant, and legal adviser before enabling any payment method. Confirm how the rules apply to
+  card, TRR, on-site payments, deposits, and cancellations. [FURS fiscal verification guidance](https://www.fu.gov.si/nadzor/podrocja/davcne_blagajne_in_vezane_knjige_racunov_vkr/)
 
 ## Phase 7 — Gallery, website settings, and email notifications (deferred)
 

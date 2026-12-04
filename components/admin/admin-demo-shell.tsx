@@ -1,6 +1,6 @@
 "use client";
 
-import {CalendarDays, Clock3, Images, LayoutDashboard, ListChecks, Settings, Sparkles, Ticket} from "lucide-react";
+import {CalendarDays, Clock3, Images, LayoutDashboard, ListChecks, Settings, Sparkles, Ticket, Wallet} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {createContext, useContext, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from "react";
 
@@ -15,6 +15,7 @@ const icons = {
   calendar: CalendarDays,
   availability: Clock3,
   bookings: ListChecks,
+  payments: Wallet,
   services: Sparkles,
   workshops: Ticket,
   gallery: Images,
@@ -63,7 +64,7 @@ export function AdminDemoShell({children, initialSlots, today}: {children: React
         <div className="page-shell grid items-start gap-6 py-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-9 lg:py-10">
           <nav aria-label={t("administration")} className="rounded-2xl border border-[#493426]/12 bg-[#fffcf7] p-3 lg:sticky lg:top-5">
             <p className="mb-2 px-2.5 pt-1.5 text-sm font-semibold text-[#68584d]">{t("administration")}</p>
-            <ul className="grid grid-cols-2 gap-1 min-[600px]:grid-cols-4 lg:grid-cols-1">
+            <ul className="grid grid-cols-2 gap-1 min-[600px]:grid-cols-3 lg:grid-cols-1">
               {demoAdminSections.map((section) => {
                 const href = `/admin/${section}`;
                 const active = pathname === href;

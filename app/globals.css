@@ -115,7 +115,7 @@ a {
 }
 
 footer :focus-visible,
-dialog button:focus-visible {
+dialog:not(.payment-detail) button:focus-visible {
   outline-color: #edd7ad;
 }
 

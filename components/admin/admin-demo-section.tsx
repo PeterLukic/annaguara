@@ -7,6 +7,8 @@ import {useState} from "react";
 
 import {useAdminDemo} from "@/components/admin/admin-demo-shell";
 import {DemoAvailability} from "@/components/admin/demo-availability";
+import {DemoPayments} from "@/components/admin/demo-payments";
+import {DemoPaymentSettings} from "@/components/admin/demo-payment-settings";
 import {DemoCalendar} from "@/components/demo/calendar";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
@@ -33,10 +35,11 @@ export function AdminDemoSection({section}: {section: DemoAdminSection}) {
       {section === "calendar" && <CalendarView />}
       {section === "availability" && <DemoAvailability />}
       {section === "bookings" && <Reservations />}
+      {section === "payments" && <DemoPayments />}
       {section === "services" && <Services />}
       {section === "workshops" && <Workshops />}
       {section === "gallery" && <Gallery />}
-      {section === "settings" && <Settings />}
+      {section === "settings" && <><Settings /><DemoPaymentSettings /></>}
     </>
   );
 }

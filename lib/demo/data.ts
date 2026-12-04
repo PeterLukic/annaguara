@@ -1,10 +1,10 @@
 import {BUSINESS_TIME_ZONE} from "@/lib/site";
 
 export const demoServices = [
-  {id: "individual", image: "/images/individual-session.png", duration: 60, times: ["09:00", "11:00", "15:30"]},
-  {id: "children", image: "/images/creative-children.png", duration: 75, times: ["10:00", "14:00", "16:30"]},
-  {id: "growth", image: "/images/personal-growth.png", duration: 90, times: ["09:30", "13:00", "17:00"]},
-  {id: "harmony", image: "/images/relaxation-harmony.png", duration: 45, times: ["10:30", "12:30", "16:00"]},
+  {id: "individual", image: "/images/individual-session.png", duration: 60, priceCents: 6000, times: ["09:00", "11:00", "15:30"]},
+  {id: "children", image: "/images/creative-children.png", duration: 75, priceCents: 3000, times: ["10:00", "14:00", "16:30"]},
+  {id: "growth", image: "/images/personal-growth.png", duration: 90, priceCents: 5000, times: ["09:30", "13:00", "17:00"]},
+  {id: "harmony", image: "/images/relaxation-harmony.png", duration: 45, priceCents: 4500, times: ["10:30", "12:30", "16:00"]},
 ] as const;
 
 export type DemoService = (typeof demoServices)[number];

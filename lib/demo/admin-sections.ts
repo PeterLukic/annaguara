@@ -3,6 +3,7 @@ export const demoAdminSections = [
   "calendar",
   "availability",
   "bookings",
+  "payments",
   "services",
   "workshops",
   "gallery",

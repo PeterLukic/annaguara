@@ -5,13 +5,16 @@ import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 import {z} from "zod";
 
+import {BankTransferPreview, PaymentOptions, PaymentSummary} from "@/components/booking/payment-preview";
 import {DemoCalendar} from "@/components/demo/calendar";
+import {usePaymentDemo} from "@/components/demo/payment-demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import {addDays, demoServices, demoSlotsFor, displayDate, type DemoService} from "@/lib/demo/data";
+import {depositFor, euros, type PaymentMethod, type PaymentPlan} from "@/lib/demo/payments";
 
-const stages = ["schedule", "details", "review"] as const;
+const stages = ["schedule", "details", "payment", "review"] as const;
 type Stage = (typeof stages)[number] | "complete";
 const emptyDetails = {name: "", email: "", phone: "", consent: false};
 const detailsSchema = z.object({
@@ -25,13 +28,18 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
   const t = useTranslations("BookingDemo");
   const demo = useTranslations("Demo");
   const serviceText = useTranslations("Services");
+  const paymentText = useTranslations("Payments");
   const locale = useLocale();
+  const {settings, addPayment} = usePaymentDemo();
   const [stage, setStage] = useState<Stage>("schedule");
   const [serviceId, setServiceId] = useState(initialService);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [details, setDetails] = useState(emptyDetails);
   const [errors, setErrors] = useState<string[]>([]);
+  const [method, setMethod] = useState<PaymentMethod | null>(null);
+  const [plan, setPlan] = useState<PaymentPlan>("full");
+  const [reference, setReference] = useState("");
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -40,6 +48,10 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
   const slots = demoSlotsFor(today, service);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
+  const deposit = depositFor(service.priceCents, settings);
+  const paymentPlan = method === "appointment" ? "atAppointment" : plan === "deposit" && deposit > 0 ? "deposit" : "full";
+  const paymentAvailable = method && settings.methods[method];
+  const language = locale === "sl" ? "sl" : "en";
 
   useEffect(() => {
     if (shouldFocus.current) {
@@ -58,14 +70,31 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
     setStage(next);
   }
 
-  function reviewDetails() {
+  function validateDetails() {
     const parsed = detailsSchema.safeParse(details);
     if (!parsed.success) {
       setErrors([...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))]);
       return;
     }
-    navigate("review");
+    navigate("payment");
   }
+
+  function completePreview() {
+    if (!method || !paymentAvailable || reference) return;
+    setReference(addPayment({
+      serviceId: service.id, date, time, priceCents: service.priceCents,
+      method, plan: paymentPlan, depositCents: paymentPlan === "deposit" ? deposit : 0,
+    }));
+    setDetails(emptyDetails);
+    navigate("complete");
+  }
+
+  const paymentSummary = method && (
+    <PaymentSummary complete={stage === "complete"} deposit={deposit} method={method} plan={paymentPlan} price={service.priceCents} />
+  );
+  const transferPreview = method === "transfer" && date && (
+    <BankTransferPreview amount={paymentPlan === "deposit" ? deposit : service.priceCents} date={date} service={name} settings={settings} today={today} />
+  );
 
   const summary = (
     <dl className="mt-4 space-y-4 text-sm">
@@ -89,7 +118,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
     <div className="mt-7 grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.38fr)]">
       <article className="min-w-0 rounded-[1.75rem] border border-[#493426]/10 bg-white p-3.5 shadow-[0_15px_48px_rgba(73,52,38,0.07)] min-[375px]:p-5 sm:p-8">
         {stage !== "complete" && (
-          <ol aria-label={t("progress")} className="mb-7 grid grid-cols-3 gap-2 text-sm sm:gap-4">
+          <ol aria-label={t("progress")} className="mb-7 grid grid-cols-2 gap-2 text-sm min-[390px]:grid-cols-4 sm:gap-4">
             {stages.map((step, index) => {
               const isCurrent = stage === step;
               return (
@@ -112,6 +141,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
                 const nextService = demoServices.find((item) => item.id === event.target.value);
                 if (!nextService) return;
                 setServiceId(nextService.id);
+                setPlan("full");
                 setDate("");
                 setTime("");
               }} value={serviceId}>
@@ -155,7 +185,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
         {stage === "details" && (
           <form className="space-y-5" noValidate onSubmit={(event) => {
             event.preventDefault();
-            reviewDetails();
+            validateDetails();
           }}>
             <button className={buttonStyles("secondary")} onClick={() => {
               setDetails({name: t("sampleName"), email: "anna@example.com", phone: "+386 00 000 000", consent: false});
@@ -188,33 +218,64 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
           </form>
         )}
 
+        {stage === "payment" && (
+          <div className="space-y-5">
+            <PaymentOptions method={paymentAvailable ? method : null} onMethod={(value) => {
+              setMethod(value);
+              if (value === "appointment") setPlan("full");
+            }} onPlan={setPlan} plan={paymentPlan} price={service.priceCents} settings={settings} />
+            {paymentAvailable && transferPreview}
+            <div className="flex flex-wrap gap-3">
+              <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
+              <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => navigate("review")} type="button">{t("continue")}</button>
+            </div>
+          </div>
+        )}
+
         {stage === "review" && (
           <>
             <div className="rounded-2xl bg-[#fff8ee] px-5 pb-5 pt-1">{summary}</div>
             <dl className="my-5 grid gap-4 break-words text-sm sm:grid-cols-2">
               {(["name", "email", "phone"] as const).map((field) => <div key={field}><dt className="text-[#68584d]">{t(field)}</dt><dd className="mt-1 font-semibold">{details[field]}</dd></div>)}
             </dl>
+            {paymentSummary}
+            <details className="my-5 rounded-xl border border-[#493426]/14 px-4 py-3 text-sm">
+              <summary className="cursor-pointer font-semibold">{paymentText("policy")}</summary>
+              <p className="mt-2 whitespace-pre-wrap break-words leading-6">{settings.policy[language] || paymentText("examplePolicy")}</p>
+            </details>
             <div className="flex flex-wrap gap-3">
-              <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
-              <button className={buttonStyles()} onClick={() => {setDetails(emptyDetails); navigate("complete");}} type="button">{t("demoConfirm")}</button>
+              <button className={buttonStyles("secondary")} onClick={() => navigate("payment")} type="button">{t("back")}</button>
+              <button className={buttonStyles()} disabled={!paymentAvailable} onClick={completePreview} type="button">{t("demoConfirm")}</button>
             </div>
           </>
         )}
 
         {stage === "complete" && (
           <>
-            <div className="rounded-2xl bg-[#fff8ee] px-5 pb-5 pt-1">{summary}</div>
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-[#fff8ee] p-5 pt-1">
+                {summary}
+                <p className="mt-4 text-sm">{paymentText("bookingReference")} <strong>{reference}</strong></p>
+              </div>
+              {paymentSummary}
+              {transferPreview}
+            </div>
             <div className="mt-6 flex flex-wrap gap-3">
-              <button className={buttonStyles()} onClick={() => {setDate(""); setTime(""); navigate("schedule");}} type="button">{t("restart")}</button>
+              <button className={buttonStyles()} onClick={() => {
+                setDate(""); setTime(""); setMethod(null); setPlan("full"); setReference(""); navigate("schedule");
+              }} type="button">{t("restart")}</button>
               <Link className={buttonStyles("secondary")} href="/">{t("home")}</Link>
             </div>
           </>
         )}
       </article>
-      {(stage === "schedule" || stage === "details") && (
+      {(stage === "schedule" || stage === "details" || stage === "payment") && (
         <aside className="rounded-[1.75rem] border border-[#493426]/12 bg-[#fffaf3] p-6 lg:sticky lg:top-24">
           <h2 className="font-serif text-2xl">{t("summary")}</h2>
           {summary}
+          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4 text-sm">
+            <span>{paymentText("servicePrice")}</span><strong>{euros(service.priceCents, locale)}</strong>
+          </div>
         </aside>
       )}
     </div>
