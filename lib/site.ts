@@ -13,6 +13,7 @@ export const publicRoutes = [
   "/services",
   "/gallery",
   "/contact",
+  "/booking",
   "/privacy",
   "/terms",
 ] as const;

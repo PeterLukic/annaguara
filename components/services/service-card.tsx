@@ -15,6 +15,7 @@ type ServiceCardProps = {
   price: string;
   availability: string;
   action: string;
+  serviceId: string;
   priority?: boolean;
 };
 
@@ -29,11 +30,12 @@ export function ServiceCard({
   price,
   availability,
   action,
+  serviceId,
   priority = false,
 }: ServiceCardProps) {
   return (
-    <article className="group overflow-hidden rounded-[2rem] border border-[#493426]/8 bg-white shadow-[0_20px_60px_rgba(73,52,38,0.08)] transition duration-500 hover:-translate-y-1.5 hover:shadow-[0_28px_70px_rgba(73,52,38,0.14)]">
-      <div className="relative aspect-[4/4.7] overflow-hidden bg-[#f3e5d2]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-[#493426]/8 bg-white shadow-[0_20px_60px_rgba(73,52,38,0.08)] transition duration-500 hover:-translate-y-1.5 hover:shadow-[0_28px_70px_rgba(73,52,38,0.14)]">
+      <div className="relative aspect-[4/4.7] shrink-0 overflow-hidden bg-[#f3e5d2]">
         <Image
           alt={alt}
           className="object-cover transition duration-700 ease-out group-hover:scale-[1.035]"
@@ -48,10 +50,10 @@ export function ServiceCard({
           {availability}
         </span>
       </div>
-      <div className="p-6 sm:p-7">
+      <div className="flex flex-1 flex-col p-6 sm:p-7">
         <h3 className="font-serif text-[1.7rem] leading-tight text-[#493426]">{name}</h3>
-        <p className="mt-3 min-h-[4.5rem] text-sm leading-6 text-[#68584d]">{description}</p>
-        <dl className="mt-5 grid grid-cols-2 gap-3 border-y border-[#493426]/8 py-4 text-xs text-[#68584d]">
+        <p className="mb-5 mt-3 flex-1 text-base leading-7 text-[#68584d]">{description}</p>
+        <dl className="grid grid-cols-2 gap-3 border-y border-[#493426]/8 py-4 text-sm text-[#68584d]">
           <div>
             <dt className="flex items-center gap-1.5 font-semibold text-[#493426]"><Clock3 aria-hidden="true" size={14} />{durationLabel}</dt>
             <dd className="mt-1">{duration}</dd>
@@ -61,7 +63,7 @@ export function ServiceCard({
             <dd className="mt-1">{price}</dd>
           </div>
         </dl>
-        <Link className={`${buttonStyles("secondary")} mt-6 w-full`} href="/contact#contact-form">
+        <Link aria-label={`${action} — ${name}`} className={`${buttonStyles("secondary")} mt-6 w-full`} href={{pathname: "/booking", query: {service: serviceId}}}>
           {action}
         </Link>
       </div>

@@ -1,11 +1,11 @@
 "use client";
 
 import {Menu, X} from "lucide-react";
-import {useLocale, useTranslations} from "next-intl";
-import {useState} from "react";
+import {useTranslations} from "next-intl";
+import {useRef, useState} from "react";
 
+import {LocaleSwitcher} from "@/components/layout/locale-switcher";
 import {Link, usePathname} from "@/i18n/navigation";
-import type {AppLocale} from "@/i18n/routing";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {LotusMark} from "@/components/ui/lotus-mark";
 
@@ -20,11 +20,13 @@ const links = [
 export function Header() {
   const t = useTranslations("Navigation");
   const brand = useTranslations("Brand");
-  const locale = useLocale() as AppLocale;
+  const demo = useTranslations("Demo");
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
+  const menuToggle = useRef<HTMLButtonElement>(null);
 
   const closeMenu = () => setIsOpen(false);
+  const isCurrent = (href: string) => pathname === href;
 
   return (
     <>
@@ -34,24 +36,34 @@ export function Header() {
       >
         {t("skip")}
       </a>
-      <header className="sticky top-0 z-50 border-b border-[#493426]/8 bg-[#fff8ee]/90 backdrop-blur-xl">
+      <header
+        className="sticky top-0 z-50 border-b border-[#493426]/8 bg-[#fff8ee]/95 backdrop-blur-xl"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && isOpen) {
+            closeMenu();
+            menuToggle.current?.focus();
+          }
+        }}
+      >
         <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
-          <Link
-            aria-label={`${brand("name")} — ${brand("slogan")}`}
-            className="group flex items-center gap-2.5 text-[#493426]"
-            href="/"
-            onClick={closeMenu}
-          >
-            <LotusMark className="h-9 w-9 text-[#bc795b] transition-transform duration-500 group-hover:rotate-6" />
-            <span className="font-serif text-[1.65rem] leading-none tracking-[-0.03em]">
-              {brand("name")}
-            </span>
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link
+              aria-label={`${brand("name")} — ${brand("slogan")}`}
+              className="group flex items-center gap-2.5 text-[#493426]"
+              href="/"
+              onClick={closeMenu}
+            >
+              <LotusMark className="h-9 w-9 text-[#bc795b] transition-transform duration-500 group-hover:rotate-6" />
+              <span className="font-serif text-[1.65rem] leading-none tracking-[-0.03em]">
+                {brand("name")}
+              </span>
+            </Link>
+            <span className="rounded-full border border-[#c9a96e]/45 bg-[#f7ebd8] px-2 py-1 text-[0.68rem] font-semibold text-[#674735] min-[360px]:px-2.5">{demo("shortTitle")}</span>
+          </div>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-7 lg:flex">
+          <nav aria-label={demo("publicNavigation")} className="hidden items-center gap-5 lg:flex xl:gap-7">
             {links.map((link) => {
-              const isActive =
-                link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
+              const isActive = isCurrent(link.href);
               return (
                 <Link
                   aria-current={isActive ? "page" : undefined}
@@ -70,77 +82,46 @@ export function Header() {
           </nav>
 
           <div className="hidden items-center gap-4 lg:flex">
-            <div aria-label={t("language")} className="flex items-center gap-1 text-xs font-bold tracking-[0.12em]">
-              {(["sl", "en"] as const).map((item, index) => (
-                <span className="flex items-center gap-1" key={item}>
-                  {index > 0 ? <span className="text-[#493426]/30">|</span> : null}
-                  <Link
-                    aria-current={locale === item ? "true" : undefined}
-                    className={`rounded px-1.5 py-2 uppercase transition ${
-                      locale === item ? "text-[#493426]" : "text-[#493426]/45 hover:text-[#493426]"
-                    }`}
-                    href={pathname}
-                    locale={item}
-                  >
-                    {item}
-                  </Link>
-                </span>
-              ))}
-            </div>
-            <Link className={buttonStyles("primary")} href="/contact#contact-form">
+            <LocaleSwitcher />
+            <Link className={buttonStyles("primary")} href="/booking">
               {t("book")}
             </Link>
           </div>
 
           <button
+            aria-controls="mobile-menu"
             aria-expanded={isOpen}
             aria-label={isOpen ? t("closeMenu") : t("openMenu")}
             className="flex h-11 w-11 items-center justify-center rounded-full border border-[#493426]/15 text-[#493426] transition hover:bg-white lg:hidden"
             onClick={() => setIsOpen((open) => !open)}
+            ref={menuToggle}
             type="button"
           >
             {isOpen ? <X aria-hidden="true" size={21} /> : <Menu aria-hidden="true" size={21} />}
           </button>
         </div>
 
-        {isOpen ? (
-          <div className="border-t border-[#493426]/8 bg-[#fff8ee] px-5 pb-7 pt-5 shadow-[0_24px_50px_rgba(73,52,38,0.12)] lg:hidden">
-            <nav aria-label="Mobile navigation" className="mx-auto flex max-w-[1440px] flex-col">
-              {links.map((link) => (
-                <Link
-                  className="border-b border-[#493426]/8 py-3.5 font-serif text-2xl text-[#493426]"
-                  href={link.href}
-                  key={link.key}
-                  onClick={closeMenu}
-                >
-                  {t(link.key)}
-                </Link>
-              ))}
-              <div className="mt-5 flex items-center justify-between gap-4">
-                <div aria-label={t("language")} className="flex gap-2">
-                  {(["sl", "en"] as const).map((item) => (
-                    <Link
-                      className={`rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] ${
-                        locale === item
-                          ? "border-[#493426] bg-[#493426] text-white"
-                          : "border-[#493426]/20 text-[#493426]"
-                      }`}
-                      href={pathname}
-                      key={item}
-                      locale={item}
-                      onClick={closeMenu}
-                    >
-                      {item}
-                    </Link>
-                  ))}
-                </div>
-                <Link className={buttonStyles("primary")} href="/contact#contact-form" onClick={closeMenu}>
-                  {t("book")}
-                </Link>
-              </div>
-            </nav>
-          </div>
-        ) : null}
+        <div className={`max-h-[calc(100dvh-76px)] overflow-y-auto border-t border-[#493426]/8 bg-[#fff8ee] px-5 pb-6 pt-3 shadow-[0_24px_50px_rgba(73,52,38,0.12)] ${isOpen ? "lg:hidden" : "hidden"}`} id="mobile-menu">
+          <nav aria-label={demo("publicNavigation")} className="mx-auto flex max-w-[1440px] flex-col">
+            {links.map((link) => (
+              <Link
+                aria-current={isCurrent(link.href) ? "page" : undefined}
+                className={`border-b border-[#493426]/8 px-2 py-3 font-serif text-2xl ${isCurrent(link.href) ? "bg-[#f3e5d2]" : "text-[#493426]"}`}
+                href={link.href}
+                key={link.key}
+                onClick={closeMenu}
+              >
+                {t(link.key)}
+              </Link>
+            ))}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+              <LocaleSwitcher mobile onNavigate={closeMenu} />
+              <Link className={buttonStyles("primary")} href="/booking" onClick={closeMenu}>
+                {t("book")}
+              </Link>
+            </div>
+          </nav>
+        </div>
       </header>
     </>
   );

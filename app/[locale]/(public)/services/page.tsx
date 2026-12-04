@@ -37,7 +37,7 @@ export default async function ServicesPage({params}: ServicesPageProps) {
             <CalendarCheck2 aria-hidden="true" className="text-[#bc795b]" size={32} strokeWidth={1.5} />
             <h2 className="mt-6 font-serif text-4xl text-[#493426]">{t("availabilityTitle")}</h2>
             <p className="mt-5 leading-7 text-[#68584d]">{t("availabilityText")}</p>
-            <Link className={`${buttonStyles("primary")} mt-8`} href="/contact#contact-form">{common("contactUs")}</Link>
+            <Link className={`${buttonStyles("primary")} mt-8`} href="/booking">{common("book")}</Link>
           </Reveal>
           <Reveal className="rounded-[2rem] border border-[#493426]/8 bg-[#493426] p-8 text-white shadow-[0_20px_60px_rgba(73,52,38,0.12)] sm:p-11">
             <ShieldCheck aria-hidden="true" className="text-[#d8b97d]" size={32} strokeWidth={1.5} />

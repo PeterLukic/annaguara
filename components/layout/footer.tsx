@@ -7,6 +7,7 @@ export async function Footer() {
   const t = await getTranslations("Footer");
   const nav = await getTranslations("Navigation");
   const brand = await getTranslations("Brand");
+  const demo = await getTranslations("Demo");
   const year = new Date().getFullYear();
 
   return (
@@ -51,7 +52,8 @@ export async function Footer() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-5 py-6 text-xs text-white/45 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
           <p>© {year} AnnaGuara. {t("rights")}</p>
-          <p>{t("madeWith")}</p>
+          <p>{demo("footerNotice")}</p>
+          <Link className="inline-flex min-h-9 items-center self-start text-sm text-[#eed8bd] underline decoration-[#c9a96e]/60 underline-offset-4 hover:text-white" href="/admin/dashboard">{demo("adminLink")}</Link>
         </div>
       </div>
     </footer>

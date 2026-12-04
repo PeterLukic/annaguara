@@ -67,20 +67,20 @@ export default async function HomePage({params}: HomePageProps) {
           sizes="100vw"
           src="/images/annaguara-hero.png"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#fff8ee] via-[#fff8ee]/92 via-[42%] to-[#fff8ee]/5 lg:via-[38%]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#fff8ee] via-[#fff8ee]/90 via-[48%] to-[#fff8ee]/50 sm:via-[42%] sm:to-[#fff8ee]/5 lg:via-[38%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#493426]/10 via-transparent to-transparent" />
         <div className="page-shell relative flex min-h-[calc(100svh-76px)] items-center py-20 lg:min-h-[780px]">
           <div className="max-w-[680px]">
             <Reveal>
               <p className="text-xs font-bold uppercase tracking-[0.24em] text-[#9d6047]">{t("heroEyebrow")}</p>
-              <h1 className="mt-6 text-balance font-serif text-[clamp(3.6rem,8vw,7.8rem)] leading-[0.86] tracking-[-0.055em] text-[#493426]">
+              <h1 className="mt-6 text-balance font-serif text-[clamp(3.15rem,8vw,7.8rem)] leading-[0.9] tracking-[-0.055em] text-[#493426]">
                 {t("heroTitle")}
               </h1>
               <p className="mt-7 max-w-xl text-pretty text-lg leading-8 text-[#5f4e42] sm:text-xl sm:leading-9">
                 {t("heroDescription")}
               </p>
               <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-                <Link className={buttonStyles("primary")} href="/contact#contact-form">{t("heroPrimary")}</Link>
+                <Link className={buttonStyles("primary")} href="/booking">{t("heroPrimary")}</Link>
                 <Link className={buttonStyles("secondary")} href="/services">{t("heroSecondary")}</Link>
               </div>
             </Reveal>
@@ -88,7 +88,7 @@ export default async function HomePage({params}: HomePageProps) {
         </div>
         <div className="absolute bottom-6 right-7 hidden items-center gap-3 rounded-full bg-[#fff8ee]/80 px-4 py-2 text-xs font-semibold tracking-wide text-[#493426] backdrop-blur md:flex">
           <LotusMark className="h-5 w-5 text-[#bc795b]" />
-          AnnaGuara · Slovenija
+          {t("heroLocation")}
         </div>
       </section>
 
@@ -193,7 +193,7 @@ export default async function HomePage({params}: HomePageProps) {
             <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#9d6047]">{t("eventsEyebrow")}</p>
             <h2 className="mt-5 font-serif text-4xl leading-tight text-[#493426] sm:text-5xl">{t("eventsTitle")}</h2>
             <p className="mt-5 leading-7 text-[#68584d]">{t("eventsText")}</p>
-            <Link className={`${buttonStyles("secondary")} mt-8`} href="/contact#contact-form">{t("eventsAction")}</Link>
+            <Link className={`${buttonStyles("secondary")} mt-8`} href="/services">{t("eventsAction")}</Link>
           </Reveal>
           <Reveal className="relative overflow-hidden rounded-[2rem] bg-[#493426] p-8 text-white sm:p-12">
             <LotusMark className="absolute -bottom-16 -right-12 h-64 w-64 text-[#c9a96e]/15" />

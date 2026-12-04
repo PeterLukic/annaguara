@@ -2,7 +2,7 @@
 
 import {ChevronLeft, ChevronRight, X} from "lucide-react";
 import Image from "next/image";
-import {useEffect, useMemo, useState} from "react";
+import {useEffect, useId, useMemo, useRef, useState} from "react";
 
 type GalleryImage = {
   src: string;
@@ -23,42 +23,29 @@ type GalleryGridProps = {
     close: string;
     previous: string;
     next: string;
+    filters: string;
   };
 };
 
 export function GalleryGrid({images, labels}: GalleryGridProps) {
   const [filter, setFilter] = useState<"all" | GalleryImage["category"]>("all");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const captionId = useId();
   const filteredImages = useMemo(
     () => (filter === "all" ? images : images.filter((image) => image.category === filter)),
     [filter, images],
   );
 
-  useEffect(() => {
-    if (activeIndex === null) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setActiveIndex(null);
-      if (event.key === "ArrowLeft") {
-        setActiveIndex((index) =>
-          index === null ? null : (index - 1 + filteredImages.length) % filteredImages.length,
-        );
-      }
-      if (event.key === "ArrowRight") {
-        setActiveIndex((index) =>
-          index === null ? null : (index + 1) % filteredImages.length,
-        );
-      }
-    };
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [activeIndex, filteredImages.length]);
-
   const filters = ["all", "space", "create", "calm"] as const;
   const activeImage = activeIndex === null ? null : filteredImages[activeIndex];
+  const isOpen = Boolean(activeImage);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (isOpen && element && !element.open) element.showModal();
+    if (!isOpen && element?.open) element.close();
+  }, [isOpen]);
 
   const changeImage = (direction: -1 | 1) => {
     setActiveIndex((index) => {
@@ -69,7 +56,7 @@ export function GalleryGrid({images, labels}: GalleryGridProps) {
 
   return (
     <>
-      <div aria-label="Gallery filters" className="mb-9 flex flex-wrap justify-center gap-2">
+      <div aria-label={labels.filters} className="mb-9 flex flex-wrap justify-center gap-2" role="group">
         {filters.map((item) => (
           <button
             aria-pressed={filter === item}
@@ -116,13 +103,20 @@ export function GalleryGrid({images, labels}: GalleryGridProps) {
         ))}
       </div>
 
-      {activeImage ? (
-        <div
-          aria-label={activeImage.title}
-          aria-modal="true"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#211610]/95 p-4 sm:p-8"
-          role="dialog"
-        >
+      <dialog
+        aria-labelledby={captionId}
+        className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none items-center justify-center bg-[#211610]/95 p-4 text-white backdrop:bg-[#211610] open:flex sm:p-8"
+        onCancel={(event) => {
+          event.preventDefault();
+          setActiveIndex(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") changeImage(-1);
+          if (event.key === "ArrowRight") changeImage(1);
+        }}
+        ref={dialog}
+      >
+        {activeImage && <>
           <button
             aria-label={labels.close}
             className="absolute right-4 top-4 z-10 flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 sm:right-8 sm:top-8"
@@ -141,9 +135,9 @@ export function GalleryGrid({images, labels}: GalleryGridProps) {
           </button>
           <figure className="flex h-full w-full max-w-6xl flex-col items-center justify-center gap-4">
             <div className="relative h-[72vh] w-[calc(100%-5rem)]">
-              <Image alt={activeImage.alt} className="object-contain" fill priority sizes="100vw" src={activeImage.src} />
+              <Image alt={activeImage.alt} className="object-contain" fill sizes="100vw" src={activeImage.src} />
             </div>
-            <figcaption className="font-serif text-xl text-white sm:text-2xl">{activeImage.title}</figcaption>
+            <figcaption aria-live="polite" className="font-serif text-xl text-white sm:text-2xl" id={captionId}>{activeImage.title}</figcaption>
           </figure>
           <button
             aria-label={labels.next}
@@ -153,8 +147,8 @@ export function GalleryGrid({images, labels}: GalleryGridProps) {
           >
             <ChevronRight aria-hidden="true" />
           </button>
-        </div>
-      ) : null}
+        </>}
+      </dialog>
     </>
   );
 }

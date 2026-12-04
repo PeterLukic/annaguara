@@ -21,9 +21,10 @@ export default async function GalleryPage({params}: GalleryPageProps) {
   const t = await getTranslations("Gallery");
   const services = await getTranslations("Services");
   const common = await getTranslations("Common");
+  const home = await getTranslations("Home");
 
   const images = [
-    {src: "/images/annaguara-hero.png", title: t("imageOneTitle"), alt: services("harmonyAlt"), category: "space" as const, ratio: "landscape" as const},
+    {src: "/images/annaguara-hero.png", title: t("imageOneTitle"), alt: home("heroImageAlt"), category: "space" as const, ratio: "landscape" as const},
     {src: "/images/creative-children.png", title: t("imageTwoTitle"), alt: services("childrenAlt"), category: "create" as const, ratio: "portrait" as const},
     {src: "/images/individual-session.png", title: t("imageThreeTitle"), alt: services("individualAlt"), category: "space" as const, ratio: "portrait" as const},
     {src: "/images/relaxation-harmony.png", title: t("imageFourTitle"), alt: services("harmonyAlt"), category: "calm" as const, ratio: "portrait" as const},
@@ -46,6 +47,7 @@ export default async function GalleryPage({params}: GalleryPageProps) {
               close: common("close"),
               previous: common("previous"),
               next: common("next"),
+              filters: t("filters"),
             }}
           />
         </div>

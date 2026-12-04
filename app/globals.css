@@ -106,6 +106,23 @@ a {
     linear-gradient(135deg, #fff8ee 0%, #f6e8d7 100%);
 }
 
+.demo-panel {
+  border: 1px solid rgb(73 52 38 / 0.13);
+  border-radius: 1.25rem;
+  background: white;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  box-shadow: 0 12px 40px rgb(73 52 38 / 0.06);
+}
+
+footer :focus-visible,
+dialog button:focus-visible {
+  outline-color: #edd7ad;
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 .field-label {
   display: block;
   font-size: 0.875rem;

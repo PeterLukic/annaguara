@@ -1,18 +1,13 @@
 import {getTranslations} from "next-intl/server";
 
+import {demoServices} from "@/lib/demo/data";
 import {ServiceCard} from "./service-card";
-
-const services = [
-  {id: "individual", image: "/images/individual-session.png"},
-  {id: "children", image: "/images/creative-children.png"},
-  {id: "growth", image: "/images/personal-growth.png"},
-  {id: "harmony", image: "/images/relaxation-harmony.png"},
-] as const;
 
 export async function ServiceGrid({limit}: {limit?: number}) {
   const t = await getTranslations("Services");
   const common = await getTranslations("Common");
-  const items = typeof limit === "number" ? services.slice(0, limit) : services;
+  const demo = await getTranslations("Demo");
+  const items = typeof limit === "number" ? demoServices.slice(0, limit) : demoServices;
 
   return (
     <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
@@ -20,9 +15,9 @@ export async function ServiceGrid({limit}: {limit?: number}) {
         <ServiceCard
           action={common("book")}
           alt={t(`${service.id}Alt`)}
-          availability={common("available")}
+          availability={demo("sampleService")}
           description={t(`${service.id}Description`)}
-          duration={common("byArrangement")}
+          duration={demo("minutes", {count: service.duration})}
           durationLabel={common("duration")}
           image={service.image}
           key={service.id}
@@ -30,6 +25,7 @@ export async function ServiceGrid({limit}: {limit?: number}) {
           price={common("byArrangement")}
           priceLabel={common("price")}
           priority={index < 2}
+          serviceId={service.id}
         />
       ))}
     </div>
