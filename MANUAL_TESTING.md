@@ -23,13 +23,21 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Open booking from the homepage, then from a different service card. The second entry point should preselect that service.
 - [ ] Change the service, move between months, pick a highlighted date, and choose a time. Changing the date or service clears the previous time.
 - [ ] Continue with missing details to see validation. Use the example-details button and tick the sample consent checkbox.
-- [ ] In both languages, check that the only choices are card and payment at the appointment.
+- [ ] For a priced service in both languages, check that the only choices are card and payment at the appointment.
   Check that Continue requires selecting a method. Verify that card payment states that the full
   service price is due when booking, shows Visa and Mastercard, and has no card data fields.
 - [ ] Check that the payment summary contains only the total service price and selected payment method.
   Use Back to change the method and confirm the summary updates.
 - [ ] Choose payment at the appointment. Verify that the full service price is due at the visit.
 - [ ] Confirm the example. The confirmation clearly identifies the preview, and Start again clears the selection and contact details.
+
+## Free booking preview
+
+- [ ] In Administration → Services, save an active service with a price of `0` EUR. Verify that blank and negative prices are rejected. Follow the site links in the same tab and language and check for **Brezplačno** or **Free** on the homepage and Services cards.
+- [ ] Open the free service from its card and complete the example details. Confirm that there is no payment step in the progress list and that Continue opens Review. Use Back from Review to return to Details. Verify that Review and confirmation show the free label and explain that no payment is required.
+- [ ] Find the confirmation reference in Administration → Overview and Reservations. Check that the reservation is confirmed and marked **Brezplačno** or **Free**. In Payments, verify that the reference is absent and that the unpaid and pending counts did not change.
+- [ ] Disable both payment methods and confirm another free booking in the same tab. Check that a priced service still stops at payment selection until a method is enabled. Change a free service to a positive price and verify that a new booking requires a payment method while the earlier reservation still shows **Free** or **Brezplačno**.
+- [ ] Repeat in both languages and check the three-step layout on a phone. Refresh to reset the demo reservations and service prices.
 
 ## Administration preview
 
@@ -56,7 +64,7 @@ and open the computer’s local network address on port 3000. Use only a network
 ## Payments and payment settings
 
 - [ ] Open `/sl/admin/payments` and `/en/admin/payments`. Check the example totals and try method, status, and exact appointment-date filters, including a combination with no results.
-- [ ] After a booking preview, use the public footer to go back to Administration in the same language and tab. Find its demo reference in Payments. Confirm that its customer label is fictional and the form details are absent.
+- [ ] After a priced booking preview, use the public footer to go back to Administration in the same language and tab. Find its demo reference in Payments. Confirm that its customer label is fictional and the form details are absent.
 - [ ] Verify the method filter offers only card and payment at the appointment. Change a pending
   card example to Paid in its details dialog and check the totals. Check that the status filter
   includes Pending, Paid, Unpaid, Refunded, and Cancelled, with no partial-payment status.
@@ -65,7 +73,7 @@ and open the computer’s local network address on port 3000. Use only a network
   in the same tab and language. Confirm that settings has only the two method toggles.
 - [ ] Enter sample cancellation and refund policy text in both languages and verify that it appears
   in the booking review. Confirm there are no amount, percentage, or payment-plan settings.
-- [ ] Turn off all methods and verify booking stops at the payment step with an explanation. Restore defaults to reset settings. Refresh to also reset the example payment records.
+- [ ] Turn off all methods and verify a priced booking stops at the payment step with an explanation. Restore defaults to reset settings. Refresh to also reset the example payment records.
 - [ ] On a phone, check that the payment cards and detail dialog fit on screen. Tab through methods and admin controls on a desktop and try closing the payment dialog with Escape.
 
 ## Project checks

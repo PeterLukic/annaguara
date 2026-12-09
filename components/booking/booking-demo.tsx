@@ -11,11 +11,12 @@ import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
-import {addDays, demoSlotsFor, displayDate} from "@/lib/demo/data";
+import {addDays, demoSlotsFor, displayDate, type DemoReservation} from "@/lib/demo/data";
 import {euros, type PaymentMethod} from "@/lib/demo/payments";
 import type {DemoService} from "@/lib/demo/services";
 
 const stages = ["schedule", "details", "payment", "review"] as const;
+const freeStages = stages.filter((stage) => stage !== "payment");
 type Stage = (typeof stages)[number] | "complete";
 const emptyDetails = {name: "", email: "", phone: "", consent: false};
 const detailsSchema = z.object({
@@ -38,28 +39,33 @@ export function BookingDemo({initialServiceId}: {initialServiceId?: string}) {
 
 function BookingFlow({initialService, services}: {initialService: DemoService; services: DemoService[]}) {
   const t = useTranslations("BookingDemo");
+  const common = useTranslations("Common");
   const demo = useTranslations("Demo");
   const paymentText = useTranslations("Payments");
   const locale = useLocale();
-  const {today, settings, addPayment} = useDemo();
-  const [stage, setStage] = useState<Stage>("schedule");
+  const {today, settings, addReservation} = useDemo();
+  const [currentStage, setStage] = useState<Stage>("schedule");
   const [serviceId, setServiceId] = useState(initialService.id);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [details, setDetails] = useState(emptyDetails);
   const [errors, setErrors] = useState<string[]>([]);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
-  const [reference, setReference] = useState("");
+  const [confirmation, setConfirmation] = useState<DemoReservation | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const selectedService = services.find((item) => item.id === serviceId);
   const service = selectedService ?? initialService;
+  const price = confirmation?.priceCents ?? service.priceCents;
+  const isFree = price === 0;
+  const stage = isFree && currentStage === "payment" ? "review" : currentStage;
   const slots = demoSlotsFor(today, service);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
   const slotAvailable = !!selectedService && slots.some((slot) => slot.date === date && slot.time === time);
   const paymentAvailable = method && settings.methods[method] && slotAvailable;
+  const canConfirm = slotAvailable && (isFree || paymentAvailable);
   const language = locale === "sl" ? "sl" : "en";
 
   useEffect(() => {
@@ -85,28 +91,29 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
       setErrors([...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))]);
       return;
     }
-    navigate("payment");
+    navigate(isFree ? "review" : "payment");
   }
 
   function completePreview() {
-    if (!method || !paymentAvailable || reference) return;
-    setReference(addPayment({
-      serviceId: service.id, serviceName: service.name, date, time, priceCents: service.priceCents,
-      method,
-    }));
+    if (!canConfirm || confirmation) return;
+    const reservation = addReservation({serviceId: service.id, date, time}, isFree ? null : method);
+    if (!reservation) return;
+    setConfirmation(reservation);
     setDetails(emptyDetails);
     navigate("complete");
   }
 
-  const paymentSummary = method && (
-    <PaymentSummary method={method} price={service.priceCents} />
-  );
+  const priceSummary = isFree ? (
+    <p className="rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 text-sm sm:p-5">
+      <strong className="mr-2">{common("free")}</strong>{t("noPaymentRequired")}
+    </p>
+  ) : method && <PaymentSummary method={method} price={price} />;
 
   const summary = (
     <dl className="mt-4 space-y-4 text-sm">
       <div>
         <dt className="text-[#68584d]">{t("service")}</dt>
-        <dd className="mt-1 break-words font-semibold">{service.name[language]}</dd>
+        <dd className="mt-1 break-words font-semibold">{(confirmation?.serviceName ?? service.name)[language]}</dd>
         <dd className="mt-1 flex items-center gap-2 text-[#68584d]"><Clock3 aria-hidden="true" size={15} />{demo("minutes", {count: service.duration})}</dd>
       </div>
       <div className="border-t border-[#493426]/12 pt-4">
@@ -124,8 +131,8 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
     <div className="mt-7 grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.38fr)]">
       <article className="min-w-0 rounded-[1.75rem] border border-[#493426]/10 bg-white p-3.5 shadow-[0_15px_48px_rgba(73,52,38,0.07)] min-[375px]:p-5 sm:p-8">
         {stage !== "complete" && (
-          <ol aria-label={t("progress")} className="mb-7 grid grid-cols-2 gap-2 text-sm min-[390px]:grid-cols-4 sm:gap-4">
-            {stages.map((step, index) => {
+          <ol aria-label={t("progress")} className={`mb-7 grid grid-cols-2 gap-2 text-sm sm:gap-4 ${isFree ? "min-[390px]:grid-cols-3" : "min-[390px]:grid-cols-4"}`}>
+            {(isFree ? freeStages : stages).map((step, index) => {
               const isCurrent = stage === step;
               return (
                 <li aria-current={isCurrent ? "step" : undefined} className={`border-t-2 pt-2 ${isCurrent ? "border-[#9d6047] font-semibold" : "border-[#e8d8c7] text-[#68584d]"}`} key={step}>
@@ -136,8 +143,8 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
           </ol>
         )}
         {stage === "complete" && <span className="mb-5 inline-grid size-14 place-items-center rounded-full bg-[#f3e5d2] text-[#493426]"><Check aria-hidden="true" size={27} /></span>}
-        <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{t(`${stage}Title`)}</h2>
-        <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{t(`${stage}Hint`)}</p>
+        <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{t(stage === "complete" && isFree ? "freeCompleteTitle" : `${stage}Title`)}</h2>
+        <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{t(stage === "complete" && isFree ? "freeCompleteHint" : `${stage}Hint`)}</p>
 
         {stage === "schedule" && (
           <div className="space-y-6">
@@ -147,6 +154,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                 const nextService = services.find((item) => item.id === event.target.value);
                 if (!nextService) return;
                 setServiceId(nextService.id);
+                if (nextService.priceCents === 0) setMethod(null);
                 setDate("");
                 setTime("");
               }} value={selectedService?.id ?? ""}>
@@ -240,14 +248,16 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
             <dl className="my-5 grid gap-4 break-words text-sm sm:grid-cols-2">
               {(["name", "email", "phone"] as const).map((field) => <div key={field}><dt className="text-[#68584d]">{t(field)}</dt><dd className="mt-1 font-semibold">{details[field]}</dd></div>)}
             </dl>
-            {paymentSummary}
-            <details className="my-5 rounded-xl border border-[#493426]/14 px-4 py-3 text-sm">
-              <summary className="cursor-pointer font-semibold">{paymentText("policy")}</summary>
-              <p className="mt-2 whitespace-pre-wrap break-words leading-6">{settings.policy[language] || paymentText("examplePolicy")}</p>
-            </details>
-            <div className="flex flex-wrap gap-3">
-              <button className={buttonStyles("secondary")} onClick={() => navigate("payment")} type="button">{t("back")}</button>
-              <button className={buttonStyles()} disabled={!paymentAvailable} onClick={completePreview} type="button">{t("demoConfirm")}</button>
+            {priceSummary}
+            {!isFree && (
+              <details className="mt-5 rounded-xl border border-[#493426]/14 px-4 py-3 text-sm">
+                <summary className="cursor-pointer font-semibold">{paymentText("policy")}</summary>
+                <p className="mt-2 whitespace-pre-wrap break-words leading-6">{settings.policy[language] || paymentText("examplePolicy")}</p>
+              </details>
+            )}
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button className={buttonStyles("secondary")} onClick={() => navigate(isFree ? "details" : "payment")} type="button">{t("back")}</button>
+              <button className={buttonStyles()} disabled={!canConfirm} onClick={completePreview} type="button">{t("demoConfirm")}</button>
             </div>
           </>
         )}
@@ -257,13 +267,13 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#fff8ee] p-5 pt-1">
                 {summary}
-                <p className="mt-4 text-sm">{paymentText("bookingReference")} <strong>{reference}</strong></p>
+                <p className="mt-4 text-sm">{paymentText("bookingReference")} <strong>{confirmation?.reference}</strong></p>
               </div>
-              {paymentSummary}
+              {priceSummary}
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
               <button className={buttonStyles()} onClick={() => {
-                setDate(""); setTime(""); setMethod(null); setReference(""); navigate("schedule");
+                setDate(""); setTime(""); setMethod(null); setConfirmation(null); navigate("schedule");
               }} type="button">{t("restart")}</button>
               <Link className={buttonStyles("secondary")} href="/">{t("home")}</Link>
             </div>
@@ -275,7 +285,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
           <h2 className="font-serif text-2xl">{t("summary")}</h2>
           {summary}
           <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4 text-sm">
-            <span>{paymentText("servicePrice")}</span><strong>{euros(service.priceCents, locale)}</strong>
+            <span>{paymentText("servicePrice")}</span><strong>{isFree ? common("free") : euros(price, locale)}</strong>
           </div>
         </aside>
       )}

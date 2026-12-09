@@ -1,4 +1,4 @@
-import {addDays, sampleTimesFor} from "@/lib/demo/data";
+import {addDays, sampleTimesFor, type DemoReservation} from "@/lib/demo/data";
 import {seedServices, type ServiceText} from "@/lib/demo/services";
 
 export const paymentMethods = ["card", "appointment"] as const;
@@ -28,8 +28,6 @@ export type DemoPayment = {
   refundedCents: number;
 };
 
-export type NewDemoPayment = Pick<DemoPayment, "serviceId" | "serviceName" | "date" | "time" | "priceCents" | "method">;
-
 export function euros(cents: number, locale: string) {
   return Intl.NumberFormat(locale, {style: "currency", currency: "EUR"}).format(cents / 100);
 }
@@ -43,10 +41,11 @@ export function setExampleStatus(payment: DemoPayment, status: PaymentStatus): D
   return {...payment, status, receivedCents, refundedCents: 0};
 }
 
-export function paymentFromBooking(payment: NewDemoPayment, reference: string): DemoPayment {
-  const status = payment.method === "appointment" ? "unpaid" : "paid";
+export function paymentFromBooking(reservation: DemoReservation, method: PaymentMethod): DemoPayment {
+  const {reference, serviceId, serviceName, date, time, priceCents} = reservation;
+  const status = method === "appointment" ? "unpaid" : "paid";
   return setExampleStatus({
-    ...payment, reference, customer: null,
+    reference, serviceId, serviceName, date, time, priceCents, method, customer: null,
     status: "unpaid", receivedCents: 0, refundedCents: 0,
   }, status);
 }

@@ -44,8 +44,11 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 - [x] Reset the example catalog, photos, and administrative changes on a full page load.
 - [x] Let the owner add, edit, and delete example slots. Changes appear in the admin
   calendar and dashboard during the current session.
-- [x] Demonstrate exactly two payment methods with example EUR prices: card payment for the
-  full service price at booking and payment of the full service price at the appointment.
+- [x] Demonstrate exactly two payment methods for priced services: card payment for the full
+  service price at booking and payment of the full service price at the appointment.
+- [x] Accept zero-price services and label them Free or Brezplačno. Skip payment selection for
+  these services and confirm them as demo reservations. Show them in the administration overview
+  and Reservations. Only priced bookings create payment records and contribute to payment totals.
 - [x] Add a fictional payments ledger with metrics, filters, status changes, and refund confirmation.
 - [x] Add shared in-memory settings to enable or disable each payment method and edit the
   bilingual cancellation and refund policy. Refreshing restores the defaults.

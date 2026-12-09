@@ -15,7 +15,7 @@ import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import type {DemoAdminSection} from "@/lib/demo/admin-sections";
-import {addDays, displayDate, exampleReservations, type DemoSlot} from "@/lib/demo/data";
+import {addDays, displayDate, type DemoReservation, type DemoSlot} from "@/lib/demo/data";
 import {seedServices} from "@/lib/demo/services";
 
 export function AdminDemoSection({section}: {section: DemoAdminSection}) {
@@ -41,12 +41,13 @@ export function AdminDemoSection({section}: {section: DemoAdminSection}) {
 }
 
 function Dashboard() {
-  const {slots, services} = useDemo();
+  const {slots, services, reservations} = useDemo();
   const t = useTranslations("AdminDemo");
+  const common = useTranslations("Common");
   const nextSlots = [...slots].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 4);
   const stats = [
     {label: "availability", value: slots.length, icon: Clock3},
-    {label: "bookings", value: exampleReservations.length, icon: ListChecks},
+    {label: "bookings", value: reservations.length, icon: ListChecks},
     {label: "services", value: services.length, icon: CalendarDays},
   ] as const;
 
@@ -69,6 +70,13 @@ function Dashboard() {
           <Link className={buttonStyles("secondary")} href="/admin/availability">{t("manageSlots")}</Link>
         </div>
         <SlotList slots={nextSlots} />
+      </section>
+      <section className="demo-panel mt-5">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-serif text-2xl">{t("recentReservations")}</h2>
+          <Link className={buttonStyles("secondary")} href="/admin/bookings">{common("viewAll")}</Link>
+        </div>
+        <ReservationList reservations={reservations.slice(0, 4)} />
       </section>
     </>
   );
@@ -113,10 +121,8 @@ function SlotList({slots}: {slots: DemoSlot[]}) {
 }
 
 function Reservations() {
-  const {today, services} = useDemo();
+  const {reservations} = useDemo();
   const t = useTranslations("AdminDemo");
-  const locale = useLocale();
-  const language = locale === "sl" ? "sl" : "en";
   const [filter, setFilter] = useState("all");
 
   return (
@@ -127,18 +133,33 @@ function Reservations() {
           {["all", "confirmed", "pending"].map((item) => <option key={item} value={item}>{t(item)}</option>)}
         </SelectField>
       </label>
-      <ul className="divide-y divide-[#493426]/12">
-        {exampleReservations.filter((reservation) => filter === "all" || reservation.status === filter).map((reservation) => (
-          <li className="flex flex-wrap items-start justify-between gap-2 py-4 first:pt-0 last:pb-0" key={reservation.id}>
-            <div>
-              <p className="font-semibold break-words">{services.find((service) => service.id === reservation.serviceId)?.name[language]}</p>
-              <p className="mt-0.5 text-sm text-[#68584d]">{t("sampleVisitor", {id: reservation.id})} · {displayDate(addDays(today, reservation.days), locale)} · {reservation.time}</p>
-            </div>
-            <span className={`rounded-full px-3 py-1 text-sm font-medium ${reservation.status === "confirmed" ? "bg-[#eee9d9]" : "bg-[#f8e6df]"}`}>{t(reservation.status)}</span>
-          </li>
-        ))}
-      </ul>
+      <ReservationList reservations={reservations.filter((reservation) => filter === "all" || reservation.status === filter)} />
     </section>
+  );
+}
+
+function ReservationList({reservations}: {reservations: DemoReservation[]}) {
+  const {services} = useDemo();
+  const t = useTranslations("AdminDemo");
+  const common = useTranslations("Common");
+  const locale = useLocale();
+  const language = locale === "sl" ? "sl" : "en";
+
+  return (
+    <ul className="divide-y divide-[#493426]/12">
+      {reservations.map((reservation) => (
+        <li className="flex flex-wrap items-start justify-between gap-2 py-4 first:pt-0 last:pb-0" key={reservation.reference}>
+          <div className="min-w-0">
+            <p className="font-semibold break-words">{(services.find((service) => service.id === reservation.serviceId)?.name ?? reservation.serviceName)[language]}</p>
+            <p className="mt-0.5 text-sm text-[#68584d]">{t("sampleVisitor", {id: reservation.reference})} · {displayDate(reservation.date, locale)} · {reservation.time}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {reservation.priceCents === 0 && <span className="rounded-full bg-[#f3e5d2] px-3 py-1 text-sm font-medium">{common("free")}</span>}
+            <span className={`rounded-full px-3 py-1 text-sm font-medium ${reservation.status === "confirmed" ? "bg-[#eee9d9]" : "bg-[#f8e6df]"}`}>{t(reservation.status)}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -30,7 +30,7 @@ export function ServiceGrid({showDetails = false}: {showDetails?: boolean}) {
           image={service.image}
           key={service.id}
           name={service.name[language]}
-          price={euros(service.priceCents, locale)}
+          price={service.priceCents === 0 ? common("free") : euros(service.priceCents, locale)}
           priceLabel={common("price")}
           preload={index < 2}
           serviceId={service.id}

@@ -1,11 +1,26 @@
 import {BUSINESS_TIME_ZONE} from "@/lib/site";
-import {seedServices, type DemoService} from "@/lib/demo/services";
+import {seedServices, type DemoService, type ServiceText} from "@/lib/demo/services";
 
-export const exampleReservations = [
-  {id: "A", days: 2, time: "10:00", serviceId: "individual", status: "confirmed"},
-  {id: "B", days: 4, time: "15:30", serviceId: "harmony", status: "pending"},
-  {id: "C", days: 7, time: "09:30", serviceId: "growth", status: "confirmed"},
-] as const;
+export type ReservationSelection = Pick<DemoSlot, "serviceId" | "date" | "time">;
+export type DemoReservation = ReservationSelection & {
+  reference: string;
+  serviceName: ServiceText;
+  priceCents: number;
+  status: "confirmed" | "pending";
+};
+
+export function seedDemoReservations(today: string): DemoReservation[] {
+  const examples = [
+    {reference: "A", days: 2, time: "10:00", service: seedServices[0], status: "confirmed"},
+    {reference: "B", days: 4, time: "15:30", service: seedServices[3], status: "pending"},
+    {reference: "C", days: 7, time: "09:30", service: seedServices[2], status: "confirmed"},
+  ] as const;
+
+  return examples.map(({reference, days, time, service, status}) => ({
+    reference, date: addDays(today, days), time, serviceId: service.id,
+    serviceName: service.name, priceCents: service.priceCents, status,
+  }));
+}
 
 const sampleTimes: Record<string, readonly string[]> = {
   individual: ["09:00", "11:00", "15:30"],
