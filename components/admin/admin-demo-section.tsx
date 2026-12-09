@@ -5,22 +5,18 @@ import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
 import {useState} from "react";
 
-import {useAdminDemo} from "@/components/admin/admin-demo-shell";
 import {DemoAvailability} from "@/components/admin/demo-availability";
 import {DemoPayments} from "@/components/admin/demo-payments";
 import {DemoPaymentSettings} from "@/components/admin/demo-payment-settings";
+import {DemoServices} from "@/components/admin/demo-services";
 import {DemoCalendar} from "@/components/demo/calendar";
+import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import type {DemoAdminSection} from "@/lib/demo/admin-sections";
-import {addDays, demoServices, displayDate, type DemoSlot} from "@/lib/demo/data";
-
-const exampleReservations = [
-  {id: "A", days: 2, time: "10:00", service: "individual", status: "confirmed"},
-  {id: "B", days: 4, time: "15:30", service: "harmony", status: "pending"},
-  {id: "C", days: 7, time: "09:30", service: "growth", status: "confirmed"},
-] as const;
+import {addDays, displayDate, exampleReservations, type DemoSlot} from "@/lib/demo/data";
+import {seedServices} from "@/lib/demo/services";
 
 export function AdminDemoSection({section}: {section: DemoAdminSection}) {
   const t = useTranslations("AdminDemo");
@@ -36,7 +32,7 @@ export function AdminDemoSection({section}: {section: DemoAdminSection}) {
       {section === "availability" && <DemoAvailability />}
       {section === "bookings" && <Reservations />}
       {section === "payments" && <DemoPayments />}
-      {section === "services" && <Services />}
+      {section === "services" && <DemoServices />}
       {section === "workshops" && <Workshops />}
       {section === "gallery" && <Gallery />}
       {section === "settings" && <><Settings /><DemoPaymentSettings /></>}
@@ -45,13 +41,13 @@ export function AdminDemoSection({section}: {section: DemoAdminSection}) {
 }
 
 function Dashboard() {
-  const {slots} = useAdminDemo();
+  const {slots, services} = useDemo();
   const t = useTranslations("AdminDemo");
   const nextSlots = [...slots].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 4);
   const stats = [
     {label: "availability", value: slots.length, icon: Clock3},
     {label: "bookings", value: exampleReservations.length, icon: ListChecks},
-    {label: "services", value: demoServices.length, icon: CalendarDays},
+    {label: "services", value: services.length, icon: CalendarDays},
   ] as const;
 
   return (
@@ -79,7 +75,7 @@ function Dashboard() {
 }
 
 function CalendarView() {
-  const {today, slots} = useAdminDemo();
+  const {today, slots} = useDemo();
   const [date, setDate] = useState(today);
   const locale = useLocale();
   const t = useTranslations("AdminDemo");
@@ -98,8 +94,9 @@ function CalendarView() {
 
 function SlotList({slots}: {slots: DemoSlot[]}) {
   const t = useTranslations("AdminDemo");
-  const service = useTranslations("Services");
+  const {services} = useDemo();
   const locale = useLocale();
+  const language = locale === "sl" ? "sl" : "en";
 
   if (!slots.length) return <p className="text-sm text-[#68584d]">{t("noSlots")}</p>;
 
@@ -107,7 +104,7 @@ function SlotList({slots}: {slots: DemoSlot[]}) {
     <ul className="divide-y divide-[#493426]/12">
       {slots.map((slot) => (
         <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0" key={slot.id}>
-          <span className="font-semibold">{service(`${slot.serviceId}Name`)}</span>
+          <span className="font-semibold break-words">{services.find((service) => service.id === slot.serviceId)?.name[language]}</span>
           <span className="text-sm tabular-nums text-[#68584d]">{displayDate(slot.date, locale)} · {slot.time}</span>
         </li>
       ))}
@@ -116,10 +113,10 @@ function SlotList({slots}: {slots: DemoSlot[]}) {
 }
 
 function Reservations() {
-  const {today} = useAdminDemo();
+  const {today, services} = useDemo();
   const t = useTranslations("AdminDemo");
-  const service = useTranslations("Services");
   const locale = useLocale();
+  const language = locale === "sl" ? "sl" : "en";
   const [filter, setFilter] = useState("all");
 
   return (
@@ -134,7 +131,7 @@ function Reservations() {
         {exampleReservations.filter((reservation) => filter === "all" || reservation.status === filter).map((reservation) => (
           <li className="flex flex-wrap items-start justify-between gap-2 py-4 first:pt-0 last:pb-0" key={reservation.id}>
             <div>
-              <p className="font-semibold">{service(`${reservation.service}Name`)}</p>
+              <p className="font-semibold break-words">{services.find((service) => service.id === reservation.serviceId)?.name[language]}</p>
               <p className="mt-0.5 text-sm text-[#68584d]">{t("sampleVisitor", {id: reservation.id})} · {displayDate(addDays(today, reservation.days), locale)} · {reservation.time}</p>
             </div>
             <span className={`rounded-full px-3 py-1 text-sm font-medium ${reservation.status === "confirmed" ? "bg-[#eee9d9]" : "bg-[#f8e6df]"}`}>{t(reservation.status)}</span>
@@ -145,33 +142,17 @@ function Reservations() {
   );
 }
 
-function Services() {
-  const serviceText = useTranslations("Services");
-  const demo = useTranslations("Demo");
-  return (
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {demoServices.map((service) => (
-        <li className="demo-panel" key={service.id}>
-          <h2 className="font-serif text-2xl">{serviceText(`${service.id}Name`)}</h2>
-          <p className="mt-2 text-sm font-semibold text-[#79523b]">{demo("minutes", {count: service.duration})}</p>
-          <p className="mt-2 leading-7 text-[#68584d]">{serviceText(`${service.id}Description`)}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function Workshops() {
   const t = useTranslations("AdminDemo");
-  const service = useTranslations("Services");
-  const {today} = useAdminDemo();
+  const {today, services} = useDemo();
   const locale = useLocale();
+  const language = locale === "sl" ? "sl" : "en";
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
       {(["children", "growth"] as const).map((item, index) => (
         <li className="demo-panel" key={item}>
-          <h2 className="font-serif text-2xl">{service(`${item}Name`)}</h2>
+          <h2 className="font-serif text-2xl break-words">{(services.find((service) => service.id === item) ?? seedServices.find((service) => service.id === item))?.name[language]}</h2>
           <p className="mt-2 leading-7 text-[#68584d]">{displayDate(addDays(today, 9 + index * 6), locale)} · {index ? "17:00" : "15:00"}</p>
           <p className="mt-1 text-sm font-semibold text-[#79523b]">{t("places", {count: index ? 8 : 6})}</p>
         </li>
@@ -182,14 +163,15 @@ function Workshops() {
 
 function Gallery() {
   const service = useTranslations("Services");
+  const language = useLocale() === "sl" ? "sl" : "en";
   return (
     <ul className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      {demoServices.map((item) => (
+      {seedServices.map((item) => (
         <li className="overflow-hidden rounded-2xl border border-[#493426]/12 bg-white" key={item.id}>
           <div className="relative aspect-[4/3] bg-[#f3e5d2]">
             <Image alt={service(`${item.id}Alt`)} className="object-cover" fill sizes="(max-width: 1279px) 50vw, 25vw" src={item.image} />
           </div>
-          <p className="p-3 text-sm font-medium">{service(`${item.id}Name`)}</p>
+          <p className="p-3 text-sm font-medium">{item.name[language]}</p>
         </li>
       ))}
     </ul>

@@ -1,14 +1,24 @@
 import {BUSINESS_TIME_ZONE} from "@/lib/site";
+import {seedServices, type DemoService} from "@/lib/demo/services";
 
-export const demoServices = [
-  {id: "individual", image: "/images/individual-session.png", duration: 60, priceCents: 6000, times: ["09:00", "11:00", "15:30"]},
-  {id: "children", image: "/images/creative-children.png", duration: 75, priceCents: 3000, times: ["10:00", "14:00", "16:30"]},
-  {id: "growth", image: "/images/personal-growth.png", duration: 90, priceCents: 5000, times: ["09:30", "13:00", "17:00"]},
-  {id: "harmony", image: "/images/relaxation-harmony.png", duration: 45, priceCents: 4500, times: ["10:30", "12:30", "16:00"]},
+export const exampleReservations = [
+  {id: "A", days: 2, time: "10:00", serviceId: "individual", status: "confirmed"},
+  {id: "B", days: 4, time: "15:30", serviceId: "harmony", status: "pending"},
+  {id: "C", days: 7, time: "09:30", serviceId: "growth", status: "confirmed"},
 ] as const;
 
-export type DemoService = (typeof demoServices)[number];
-export type DemoSlot = {id: string; date: string; time: string; serviceId: DemoService["id"]};
+const sampleTimes: Record<string, readonly string[]> = {
+  individual: ["09:00", "11:00", "15:30"],
+  children: ["10:00", "14:00", "16:30"],
+  growth: ["09:30", "13:00", "17:00"],
+  harmony: ["10:30", "12:30", "16:00"],
+};
+
+export function sampleTimesFor(serviceId: string) {
+  return sampleTimes[serviceId] ?? sampleTimes.individual;
+}
+
+export type DemoSlot = {id: string; date: string; time: string; serviceId: string};
 
 // Date keys represent calendar days in Ljubljana. UTC methods do date-only arithmetic.
 export function todayInLjubljana(now = new Date()) {
@@ -42,13 +52,14 @@ export function displayDate(date: string, locale: string) {
 
 export function demoSlotsFor(today: string, service: DemoService) {
   const result: DemoSlot[] = [];
+  const times = sampleTimesFor(service.id);
 
   for (let offset = 1; offset <= 45; offset++) {
     const date = addDays(today, offset);
     const weekday = calendarDate(date).getUTCDay();
     if (weekday === 0 || weekday === 6 || (offset + service.duration) % 4 === 0) continue;
 
-    for (const [index, time] of service.times.entries()) {
+    for (const [index, time] of times.entries()) {
       if ((offset + index) % 3 === 0) continue;
       result.push({id: `${service.id}-${date}-${time}`, date, time, serviceId: service.id});
     }
@@ -58,5 +69,5 @@ export function demoSlotsFor(today: string, service: DemoService) {
 }
 
 export function initialAdminSlots(today: string) {
-  return demoServices.flatMap((service, index) => demoSlotsFor(today, service).slice(index * 2, index * 2 + 3));
+  return seedServices.flatMap((service, index) => demoSlotsFor(today, service).slice(index * 2, index * 2 + 3));
 }

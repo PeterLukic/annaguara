@@ -29,7 +29,7 @@ export default async function ServicesPage({params}: ServicesPageProps) {
     <>
       <PageHero description={t("intro")} eyebrow={t("eyebrow")} title={t("title")} />
       <section className="bg-[#f3e5d2]/45 py-24 sm:py-28 lg:py-32">
-        <div className="page-shell"><ServiceGrid /></div>
+        <div className="page-shell"><ServiceGrid showDetails /></div>
       </section>
       <section className="paper-texture py-24 sm:py-28">
         <div className="page-shell grid gap-6 lg:grid-cols-2">

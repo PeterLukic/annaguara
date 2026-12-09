@@ -3,7 +3,7 @@
 import {useTranslations} from "next-intl";
 import {useState, type FormEvent} from "react";
 
-import {usePaymentDemo} from "@/components/demo/payment-demo-provider";
+import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {Link} from "@/i18n/navigation";
 import {initialPaymentSettings, paymentMethods, type PaymentSettings} from "@/lib/demo/payments";
@@ -11,7 +11,7 @@ import {initialPaymentSettings, paymentMethods, type PaymentSettings} from "@/li
 const languages = {sl: "Slovenščina", en: "English"} as const;
 
 export function DemoPaymentSettings() {
-  const {settings, setSettings} = usePaymentDemo();
+  const {settings, setSettings} = useDemo();
   const t = useTranslations("Payments");
   const [draft, setDraft] = useState(settings);
   const [feedback, setFeedback] = useState<"settingsSaved" | "settingsReset">();

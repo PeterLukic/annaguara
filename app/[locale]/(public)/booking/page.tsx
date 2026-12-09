@@ -5,7 +5,6 @@ import {BookingDemo} from "@/components/booking/booking-demo";
 import {DemoNotice} from "@/components/demo/demo-notice";
 import {PageHero} from "@/components/layout/page-hero";
 import type {AppLocale} from "@/i18n/routing";
-import {demoServices, todayInLjubljana} from "@/lib/demo/data";
 import {localizedMetadata} from "@/lib/metadata";
 
 type Props = {
@@ -24,7 +23,7 @@ export default async function BookingPage({params, searchParams}: Props) {
   setRequestLocale(locale);
   const t = await getTranslations("BookingDemo");
   const demo = await getTranslations("Demo");
-  const initialService = demoServices.find((item) => item.id === service)?.id ?? demoServices[0].id;
+  const initialServiceId = typeof service === "string" ? service : undefined;
 
   return (
     <>
@@ -32,7 +31,7 @@ export default async function BookingPage({params, searchParams}: Props) {
       <section className="paper-texture py-10 sm:py-16">
         <div className="page-shell max-w-6xl">
           <DemoNotice title={demo("title")}>{t("notice")}</DemoNotice>
-          <BookingDemo initialService={initialService} key={initialService} today={todayInLjubljana()} />
+          <BookingDemo initialServiceId={initialServiceId} />
         </div>
       </section>
     </>

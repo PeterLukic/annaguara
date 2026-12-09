@@ -2,13 +2,12 @@
 
 import {CalendarDays, Clock3, Images, LayoutDashboard, ListChecks, Settings, Sparkles, Ticket, Wallet} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
-import {createContext, useContext, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from "react";
+import type {ReactNode} from "react";
 
 import {DemoNotice} from "@/components/demo/demo-notice";
 import {LotusMark} from "@/components/ui/lotus-mark";
 import {Link, usePathname} from "@/i18n/navigation";
 import {demoAdminSections} from "@/lib/demo/admin-sections";
-import type {DemoSlot} from "@/lib/demo/data";
 
 const icons = {
   dashboard: LayoutDashboard,
@@ -22,30 +21,15 @@ const icons = {
   settings: Settings,
 };
 
-const AdminDemoContext = createContext<{
-  today: string;
-  slots: DemoSlot[];
-  setSlots: Dispatch<SetStateAction<DemoSlot[]>>;
-  nextSlotId: () => string;
-} | null>(null);
-
-export function useAdminDemo() {
-  const demo = useContext(AdminDemoContext);
-  if (!demo) throw new Error("Missing administration demo state");
-  return demo;
-}
-
-export function AdminDemoShell({children, initialSlots, today}: {children: ReactNode; initialSlots: DemoSlot[]; today: string}) {
+export function AdminDemoShell({children}: {children: ReactNode}) {
   const t = useTranslations("AdminDemo");
   const demo = useTranslations("Demo");
   const nav = useTranslations("Navigation");
   const locale = useLocale();
   const pathname = usePathname();
-  const [slots, setSlots] = useState(initialSlots);
-  const slotSequence = useRef(0);
 
   return (
-    <AdminDemoContext.Provider value={{today, slots, setSlots, nextSlotId: () => `example-added-${++slotSequence.current}`}}>
+    <>
       <a className="fixed left-4 top-3 z-50 -translate-y-24 rounded-full bg-[#493426] px-5 py-3 text-sm font-semibold text-white focus:translate-y-0" href="#admin-main">{nav("skip")}</a>
       <header className="border-b border-[#493426]/10 bg-[#fffaf3]">
         <div className="page-shell flex min-h-17 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
@@ -86,6 +70,6 @@ export function AdminDemoShell({children, initialSlots, today}: {children: React
           </main>
         </div>
       </div>
-    </AdminDemoContext.Provider>
+    </>
   );
 }

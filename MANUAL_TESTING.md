@@ -39,6 +39,17 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Return to Available slots and delete it. Try Keep slot first, then confirm the deletion.
 - [ ] Refresh to restore the initial examples. Public booking and admin availability use separate example schedules.
 
+## Service management
+
+- [ ] In Administration → Services, add an active service with a name, short description, and full description in both languages. Try submitting with a blank field, a negative price, or a fractional duration. Check that the form explains each error.
+- [ ] Add a JPEG, PNG, or WebP up to 5 MB and check the preview. Try an unsupported or oversized file. Save, reopen the service, and replace the image. Confirm that cancelling an edit discards the draft.
+- [ ] Edit the name, descriptions, price, and duration. Change the display position in the form and with the move buttons. Use the site links in the same tab and language to verify the order and new details on the homepage and Services page. Expand the full description on the Services page.
+- [ ] Open booking from the edited service card. Check the preselection, duration, and new total in the review and confirmation. Confirm that both payment methods remain available and an earlier payment record retains its original price.
+- [ ] Add an admin slot for the service and check the updated name in Availability and Calendar. Attempt to delete the service and check the explanation. Try deleting a service with an active reservation as well.
+- [ ] Deactivate a service and verify it disappears from the public cards and new bookings while its existing admin slot remains visible. Deactivate all services to check the empty states, then reactivate one.
+- [ ] Create another service with no slots or reservations. Cancel the deletion once, then confirm it. Check that the service disappears from the admin list and public catalog.
+- [ ] Repeat the key steps in Slovenian and English. Check the editor, photo controls, confirmation, and ordering on a phone. Refresh to verify that the original catalog and photos return.
+
 ## Payments and payment settings
 
 - [ ] Open `/sl/admin/payments` and `/en/admin/payments`. Check the example totals and try method, status, and exact appointment-date filters, including a combination with no results.

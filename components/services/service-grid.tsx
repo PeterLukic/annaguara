@@ -1,30 +1,38 @@
-import {getTranslations} from "next-intl/server";
+"use client";
 
-import {demoServices} from "@/lib/demo/data";
+import {useLocale, useTranslations} from "next-intl";
+
+import {useDemo} from "@/components/demo/demo-provider";
+import {euros} from "@/lib/demo/payments";
 import {ServiceCard} from "./service-card";
 
-export async function ServiceGrid({limit}: {limit?: number}) {
-  const t = await getTranslations("Services");
-  const common = await getTranslations("Common");
-  const demo = await getTranslations("Demo");
-  const items = typeof limit === "number" ? demoServices.slice(0, limit) : demoServices;
+export function ServiceGrid({showDetails = false}: {showDetails?: boolean}) {
+  const t = useTranslations("Services");
+  const common = useTranslations("Common");
+  const demo = useTranslations("Demo");
+  const locale = useLocale();
+  const language = locale === "sl" ? "sl" : "en";
+  const {services} = useDemo();
+  const items = services.filter((service) => service.active);
+
+  if (!items.length) return <p className="demo-panel" role="status">{t("noActive")}</p>;
 
   return (
     <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
       {items.map((service, index) => (
         <ServiceCard
           action={common("book")}
-          alt={t(`${service.id}Alt`)}
           availability={demo("sampleService")}
-          description={t(`${service.id}Description`)}
+          description={service.shortDescription[language]}
+          details={showDetails ? {label: t("details"), text: service.fullDescription[language]} : undefined}
           duration={demo("minutes", {count: service.duration})}
           durationLabel={common("duration")}
           image={service.image}
           key={service.id}
-          name={t(`${service.id}Name`)}
-          price={common("byArrangement")}
+          name={service.name[language]}
+          price={euros(service.priceCents, locale)}
           priceLabel={common("price")}
-          priority={index < 2}
+          preload={index < 2}
           serviceId={service.id}
         />
       ))}

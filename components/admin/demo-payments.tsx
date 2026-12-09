@@ -4,7 +4,7 @@ import {Banknote, CalendarDays, CircleCheck, Clock3, RotateCcw, X} from "lucide-
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 
-import {usePaymentDemo} from "@/components/demo/payment-demo-provider";
+import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
@@ -25,9 +25,8 @@ function StatusBadge({status}: {status: PaymentStatus}) {
 }
 
 export function DemoPayments() {
-  const {records, updateStatus} = usePaymentDemo();
+  const {records, services, updateStatus} = useDemo();
   const t = useTranslations("Payments");
-  const services = useTranslations("Services");
   const locale = useLocale();
   const [method, setMethod] = useState("");
   const [status, setStatus] = useState("");
@@ -49,11 +48,15 @@ export function DemoPayments() {
   ] as const;
   const headers = ["bookingReference", "customer", "service", "appointmentDate", "amount", "method", "status", "actions"] as const;
 
+  function serviceName(payment: DemoPayment) {
+    return (services.find((service) => service.id === payment.serviceId)?.name ?? payment.serviceName)[locale === "sl" ? "sl" : "en"];
+  }
+
   function rowValues(payment: DemoPayment) {
     return [
       payment.reference,
       payment.customer ?? t("demoCustomer"),
-      services(`${payment.serviceId}Name`),
+      serviceName(payment),
       displayDate(payment.date, locale),
       euros(payment.priceCents, locale),
       t(payment.method),
@@ -141,14 +144,13 @@ export function DemoPayments() {
         )}
       </section>
 
-      {record && <PaymentDetails key={record.reference} onClose={() => setSelected(undefined)} onStatus={(next) => updateStatus(record.reference, next)} payment={record} />}
+      {record && <PaymentDetails key={record.reference} onClose={() => setSelected(undefined)} onStatus={(next) => updateStatus(record.reference, next)} payment={record} serviceName={serviceName(record)} />}
     </div>
   );
 }
 
-function PaymentDetails({payment, onClose, onStatus}: {payment: DemoPayment; onClose: () => void; onStatus: (status: PaymentStatus) => void}) {
+function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: DemoPayment; serviceName: string; onClose: () => void; onStatus: (status: PaymentStatus) => void}) {
   const t = useTranslations("Payments");
-  const services = useTranslations("Services");
   const locale = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState(payment.status);
@@ -175,7 +177,7 @@ function PaymentDetails({payment, onClose, onStatus}: {payment: DemoPayment; onC
 
   const details = [
     {label: "customer", value: payment.customer ?? t("demoCustomer")},
-    {label: "service", value: services(`${payment.serviceId}Name`)},
+    {label: "service", value: serviceName},
     {label: "appointmentDate", value: `${displayDate(payment.date, locale)} · ${payment.time}`},
     {label: "method", value: t(payment.method)},
     {label: "total", value: euros(payment.priceCents, locale)},

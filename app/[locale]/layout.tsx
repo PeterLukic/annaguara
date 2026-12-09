@@ -4,7 +4,7 @@ import {getMessages, getTranslations, setRequestLocale} from "next-intl/server";
 import {notFound} from "next/navigation";
 import type {ReactNode} from "react";
 
-import {PaymentDemoProvider} from "@/components/demo/payment-demo-provider";
+import {DemoProvider} from "@/components/demo/demo-provider";
 import {routing} from "@/i18n/routing";
 import {todayInLjubljana} from "@/lib/demo/data";
 import {getSiteUrl} from "@/lib/site";
@@ -69,7 +69,7 @@ export default async function LocaleLayout({children, params}: LocaleLayoutProps
     <html data-scroll-behavior="smooth" lang={locale}>
       <body>
         <NextIntlClientProvider messages={messages}>
-          <PaymentDemoProvider today={todayInLjubljana()}>{children}</PaymentDemoProvider>
+          <DemoProvider today={todayInLjubljana()}>{children}</DemoProvider>
         </NextIntlClientProvider>
       </body>
     </html>

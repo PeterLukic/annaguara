@@ -4,26 +4,31 @@ import {Pencil, Plus, Trash2} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useRef, useState, type FormEvent} from "react";
 
-import {useAdminDemo} from "@/components/admin/admin-demo-shell";
+import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
-import {addDays, demoServices, displayDate, type DemoSlot} from "@/lib/demo/data";
+import {addDays, displayDate, type DemoSlot} from "@/lib/demo/data";
 
 const bySlotTime = (a: DemoSlot, b: DemoSlot) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
 
 export function DemoAvailability() {
-  const {today, slots, setSlots, nextSlotId} = useAdminDemo();
+  const {today, services, slots, setSlots, nextSlotId} = useDemo();
   const t = useTranslations("AdminDemo");
-  const services = useTranslations("Services");
+  const catalog = useTranslations("ServiceManagement");
   const locale = useLocale();
-  const initialSlot: DemoSlot = {id: "", date: addDays(today, 1), time: "09:00", serviceId: demoServices[0].id};
+  const language = locale === "sl" ? "sl" : "en";
+  const activeServices = services.filter((service) => service.active);
+  const initialSlot: DemoSlot = {id: "", date: addDays(today, 1), time: "09:00", serviceId: activeServices[0]?.id ?? ""};
   const [draft, setDraft] = useState(initialSlot);
+  const serviceOptions = services.filter((service) => service.active || (draft.id && service.id === draft.serviceId));
+  const serviceId = serviceOptions.some((service) => service.id === draft.serviceId) ? draft.serviceId : initialSlot.serviceId;
   const [feedback, setFeedback] = useState<{key: string; error?: boolean}>();
   const [askDelete, setAskDelete] = useState<string>();
   const editor = useRef<HTMLHeadingElement>(null);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!serviceId) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || draft.date < today || !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.time)) {
       setFeedback({key: "invalidSlot", error: true});
       return;
@@ -34,7 +39,7 @@ export function DemoAvailability() {
       return;
     }
 
-    const updated = {...draft, id: draft.id || nextSlotId()};
+    const updated = {...draft, serviceId, id: draft.id || nextSlotId()};
     setSlots((current) => draft.id ? current.map((slot) => slot.id === draft.id ? updated : slot) : [...current, updated]);
     setFeedback({key: draft.id ? "slotUpdated" : "slotAdded"});
     setDraft(initialSlot);
@@ -71,16 +76,16 @@ export function DemoAvailability() {
           </label>
           <label className="block min-w-0 sm:col-span-2 xl:col-span-1">
             <span className="field-label">{t("service")}</span>
-            <SelectField onChange={(event) => {
-              const service = demoServices.find((item) => item.id === event.target.value);
-              if (service) setDraft({...draft, serviceId: service.id});
-            }} value={draft.serviceId}>
-              {demoServices.map((service) => <option key={service.id} value={service.id}>{services(`${service.id}Name`)}</option>)}
+            <SelectField disabled={!serviceOptions.length} onChange={(event) => setDraft({...draft, serviceId: event.target.value})} value={serviceId}>
+              {!serviceOptions.length && <option value="">{catalog("noActive")}</option>}
+              {serviceOptions.map((service) => (
+                <option key={service.id} value={service.id}>{service.name[language]}{service.active ? "" : ` (${catalog("inactive")})`}</option>
+              ))}
             </SelectField>
           </label>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button className={`${buttonStyles()} gap-2`} type="submit">
+          <button className={`${buttonStyles()} gap-2`} disabled={!serviceId} type="submit">
             {draft.id ? <Pencil aria-hidden="true" size={16} /> : <Plus aria-hidden="true" size={17} />}{draft.id ? t("saveSlot") : t("addSlot")}
           </button>
           {draft.id && <button className={buttonStyles("secondary")} onClick={() => {setDraft(initialSlot); setFeedback(undefined);}} type="button">{t("cancelEdit")}</button>}
@@ -102,7 +107,7 @@ export function DemoAvailability() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-semibold">{displayDate(slot.date, locale)} · <span className="tabular-nums">{slot.time}</span></p>
-                  <p className="mt-0.5 text-sm text-[#68584d]">{services(`${slot.serviceId}Name`)}</p>
+                  <p className="mt-0.5 break-words text-sm text-[#68584d]">{services.find((service) => service.id === slot.serviceId)?.name[language]}</p>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   <button className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-[#f3e5d2]" onClick={() => edit(slot)} type="button"><Pencil aria-hidden="true" size={15} />{t("edit")}</button>

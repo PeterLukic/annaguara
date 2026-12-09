@@ -1,4 +1,5 @@
-import {addDays, demoServices, type DemoService} from "@/lib/demo/data";
+import {addDays, sampleTimesFor} from "@/lib/demo/data";
+import {seedServices, type ServiceText} from "@/lib/demo/services";
 
 export const paymentMethods = ["card", "appointment"] as const;
 export const paymentStatuses = ["pending", "paid", "unpaid", "refunded", "cancelled"] as const;
@@ -16,7 +17,8 @@ export type PaymentSettings = typeof initialPaymentSettings;
 export type DemoPayment = {
   reference: string;
   customer: string | null;
-  serviceId: DemoService["id"];
+  serviceId: string;
+  serviceName: ServiceText;
   date: string;
   time: string;
   priceCents: number;
@@ -26,7 +28,7 @@ export type DemoPayment = {
   refundedCents: number;
 };
 
-export type NewDemoPayment = Pick<DemoPayment, "serviceId" | "date" | "time" | "priceCents" | "method">;
+export type NewDemoPayment = Pick<DemoPayment, "serviceId" | "serviceName" | "date" | "time" | "priceCents" | "method">;
 
 export function euros(cents: number, locale: string) {
   return Intl.NumberFormat(locale, {style: "currency", currency: "EUR"}).format(cents / 100);
@@ -42,28 +44,27 @@ export function setExampleStatus(payment: DemoPayment, status: PaymentStatus): D
 }
 
 export function paymentFromBooking(payment: NewDemoPayment, reference: string): DemoPayment {
-  const {serviceId, date, time, priceCents, method} = payment;
-  const status = method === "appointment" ? "unpaid" : "paid";
+  const status = payment.method === "appointment" ? "unpaid" : "paid";
   return setExampleStatus({
-    reference, customer: null, serviceId, date, time, priceCents, method,
+    ...payment, reference, customer: null,
     status: "unpaid", receivedCents: 0, refundedCents: 0,
   }, status);
 }
 
 export function seedDemoPayments(today: string) {
   const examples = [
-    {customer: "Maja Primer", service: demoServices[0], method: "card", status: "paid"},
-    {customer: "Luka Vzorec", service: demoServices[3], method: "card", status: "pending"},
-    {customer: "Nina Primer", service: demoServices[2], method: "appointment", status: "paid"},
-    {customer: "Ana Vzorec", service: demoServices[1], method: "appointment", status: "unpaid"},
-    {customer: "Eva Primer", service: demoServices[3], method: "card", status: "refunded"},
-    {customer: "Tim Vzorec", service: demoServices[0], method: "appointment", status: "cancelled"},
+    {customer: "Maja Primer", service: seedServices[0], method: "card", status: "paid"},
+    {customer: "Luka Vzorec", service: seedServices[3], method: "card", status: "pending"},
+    {customer: "Nina Primer", service: seedServices[2], method: "appointment", status: "paid"},
+    {customer: "Ana Vzorec", service: seedServices[1], method: "appointment", status: "unpaid"},
+    {customer: "Eva Primer", service: seedServices[3], method: "card", status: "refunded"},
+    {customer: "Tim Vzorec", service: seedServices[0], method: "appointment", status: "cancelled"},
   ] as const;
 
   return examples.map((item, index) => {
     const payment: DemoPayment = {
       reference: `DEMO-${firstDemoPaymentId + index}`, customer: item.customer, serviceId: item.service.id,
-      date: addDays(today, index + 1), time: item.service.times[0], priceCents: item.service.priceCents,
+      serviceName: item.service.name, date: addDays(today, index + 1), time: sampleTimesFor(item.service.id)[0], priceCents: item.service.priceCents,
       method: item.method, status: "unpaid", receivedCents: 0, refundedCents: 0,
     };
     return item.status === "refunded"

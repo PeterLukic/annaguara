@@ -7,7 +7,6 @@ import type {ReactNode} from "react";
 
 import {AdminDemoShell} from "@/components/admin/admin-demo-shell";
 import {routing} from "@/i18n/routing";
-import {initialAdminSlots, todayInLjubljana} from "@/lib/demo/data";
 
 type Props = {params: Promise<{locale: string}>; children: ReactNode};
 
@@ -23,7 +22,5 @@ export default async function AdminLayout({params, children}: Props) {
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   await connection();
-  const today = todayInLjubljana();
-
-  return <AdminDemoShell initialSlots={initialAdminSlots(today)} today={today}>{children}</AdminDemoShell>;
+  return <AdminDemoShell>{children}</AdminDemoShell>;
 }

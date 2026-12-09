@@ -7,12 +7,13 @@ import {z} from "zod";
 
 import {PaymentOptions, PaymentSummary} from "@/components/booking/payment-preview";
 import {DemoCalendar} from "@/components/demo/calendar";
-import {usePaymentDemo} from "@/components/demo/payment-demo-provider";
+import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
-import {addDays, demoServices, demoSlotsFor, displayDate, type DemoService} from "@/lib/demo/data";
+import {addDays, demoSlotsFor, displayDate} from "@/lib/demo/data";
 import {euros, type PaymentMethod} from "@/lib/demo/payments";
+import type {DemoService} from "@/lib/demo/services";
 
 const stages = ["schedule", "details", "payment", "review"] as const;
 type Stage = (typeof stages)[number] | "complete";
@@ -24,15 +25,25 @@ const detailsSchema = z.object({
   consent: z.literal(true),
 });
 
-export function BookingDemo({today, initialService}: {today: string; initialService: DemoService["id"]}) {
+export function BookingDemo({initialServiceId}: {initialServiceId?: string}) {
+  const {services} = useDemo();
+  const t = useTranslations("Services");
+  const activeServices = services.filter((service) => service.active);
+  const initialService = activeServices.find((service) => service.id === initialServiceId) ?? activeServices[0];
+
+  if (!initialService) return <p className="demo-panel mt-7" role="status">{t("noActive")}</p>;
+
+  return <BookingFlow initialService={initialService} key={initialService.id} services={activeServices} />;
+}
+
+function BookingFlow({initialService, services}: {initialService: DemoService; services: DemoService[]}) {
   const t = useTranslations("BookingDemo");
   const demo = useTranslations("Demo");
-  const serviceText = useTranslations("Services");
   const paymentText = useTranslations("Payments");
   const locale = useLocale();
-  const {settings, addPayment} = usePaymentDemo();
+  const {today, settings, addPayment} = useDemo();
   const [stage, setStage] = useState<Stage>("schedule");
-  const [serviceId, setServiceId] = useState(initialService);
+  const [serviceId, setServiceId] = useState(initialService.id);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [details, setDetails] = useState(emptyDetails);
@@ -42,12 +53,13 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
-  const service = demoServices.find((item) => item.id === serviceId) ?? demoServices[0];
-  const name = serviceText(`${service.id}Name`);
+  const selectedService = services.find((item) => item.id === serviceId);
+  const service = selectedService ?? initialService;
   const slots = demoSlotsFor(today, service);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
-  const paymentAvailable = method && settings.methods[method];
+  const slotAvailable = !!selectedService && slots.some((slot) => slot.date === date && slot.time === time);
+  const paymentAvailable = method && settings.methods[method] && slotAvailable;
   const language = locale === "sl" ? "sl" : "en";
 
   useEffect(() => {
@@ -79,7 +91,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
   function completePreview() {
     if (!method || !paymentAvailable || reference) return;
     setReference(addPayment({
-      serviceId: service.id, date, time, priceCents: service.priceCents,
+      serviceId: service.id, serviceName: service.name, date, time, priceCents: service.priceCents,
       method,
     }));
     setDetails(emptyDetails);
@@ -94,7 +106,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
     <dl className="mt-4 space-y-4 text-sm">
       <div>
         <dt className="text-[#68584d]">{t("service")}</dt>
-        <dd className="mt-1 font-semibold">{name}</dd>
+        <dd className="mt-1 break-words font-semibold">{service.name[language]}</dd>
         <dd className="mt-1 flex items-center gap-2 text-[#68584d]"><Clock3 aria-hidden="true" size={15} />{demo("minutes", {count: service.duration})}</dd>
       </div>
       <div className="border-t border-[#493426]/12 pt-4">
@@ -132,14 +144,15 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
             <label className="block">
               <span className="field-label">{t("service")}</span>
               <SelectField onChange={(event) => {
-                const nextService = demoServices.find((item) => item.id === event.target.value);
+                const nextService = services.find((item) => item.id === event.target.value);
                 if (!nextService) return;
                 setServiceId(nextService.id);
                 setDate("");
                 setTime("");
-              }} value={serviceId}>
-                {demoServices.map((item) => (
-                  <option key={item.id} value={item.id}>{serviceText(`${item.id}Name`)} · {demo("minutes", {count: item.duration})}</option>
+              }} value={selectedService?.id ?? ""}>
+                {!selectedService && <option disabled value="">{t("selectService")}</option>}
+                {services.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name[language]} · {demo("minutes", {count: item.duration})}</option>
                 ))}
               </SelectField>
             </label>
@@ -171,7 +184,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
                 </div>
               </fieldset>
             </div>
-            <button className={buttonStyles()} disabled={!time} onClick={() => navigate("details")} type="button">{t("continue")}</button>
+            <button className={buttonStyles()} disabled={!slotAvailable} onClick={() => navigate("details")} type="button">{t("continue")}</button>
           </div>
         )}
 

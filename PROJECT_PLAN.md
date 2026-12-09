@@ -35,6 +35,13 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   administration link in the footer.
 - [x] Add dashboard, calendar, availability, reservations, services, workshops, gallery,
   and settings views with fictional content.
+- [x] Add bilingual service creation, editing, confirmed deletion, activation, and ordering.
+  Preview JPEG, PNG, and WebP service photos locally in memory.
+- [x] Share the service catalog across the public cards, booking, and administration during
+  client-side navigation. Only active services appear in the public catalog and new bookings.
+- [x] Block deletion when an active reservation or existing admin slot references the service.
+  Use the current service price for new bookings and keep the original price on existing payment records.
+- [x] Reset the example catalog, photos, and administrative changes on a full page load.
 - [x] Let the owner add, edit, and delete example slots. Changes appear in the admin
   calendar and dashboard during the current session.
 - [x] Demonstrate exactly two payment methods with example EUR prices: card payment for the

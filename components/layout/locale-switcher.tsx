@@ -4,8 +4,8 @@ import {useLocale, useTranslations} from "next-intl";
 import {useSearchParams} from "next/navigation";
 import {Suspense} from "react";
 
+import {useDemo} from "@/components/demo/demo-provider";
 import {Link, usePathname} from "@/i18n/navigation";
-import {demoServices} from "@/lib/demo/data";
 
 type Props = {mobile?: boolean; onNavigate?: () => void};
 
@@ -35,8 +35,9 @@ function LocaleLinks({mobile, onNavigate, service}: Props & {service?: string}) 
 }
 
 function BookingLocaleLinks(props: Props) {
+  const {services} = useDemo();
   const service = useSearchParams().get("service");
-  return <LocaleLinks {...props} service={demoServices.find((item) => item.id === service)?.id} />;
+  return <LocaleLinks {...props} service={services.find((item) => item.active && item.id === service)?.id} />;
 }
 
 export function LocaleSwitcher(props: Props) {
