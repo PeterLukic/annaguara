@@ -18,6 +18,14 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Open Contact. The preview notice is visible, the fields are disabled, and Send cannot be activated.
 - [ ] Find Administration in the footer. The public menu stays reserved for visitor pages.
 
+## Meditations catalog
+
+- [ ] Open `/sl/meditations` and `/en/meditations` from the desktop navigation, mobile menu, and footer. Switch languages on the catalog page and check the active navigation item in both languages.
+- [ ] Verify the four cards show the localized title, cover, description, category, duration, and price. Check Morning Peace (15 min) and Evening Relaxation (20 min) show **Free** or **Brezplačno**. Check Inner Harmony (30 min) shows EUR 9.90 and Deep Relaxation (45 min) shows EUR 14.90 in the locale's currency format.
+- [ ] Switch between All, Free, and Paid. Check the counts are four, two, and two, and that each filter keeps the original display order. Use Tab and the arrow keys to try the filters with a keyboard.
+- [ ] Try Preview on each card, Download on each free card, and Purchase on each paid card. Check that the labels and feedback identify the actions as demonstration placeholders, with no audio, file download, or checkout.
+- [ ] Check the catalog at desktop, tablet, and phone widths. Verify the covers, action buttons, price labels, navigation, and keyboard focus remain readable and within the layout.
+
 ## Booking preview
 
 - [ ] Open booking from the homepage, then from a different service card. The second entry point should preselect that service.

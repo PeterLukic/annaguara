@@ -58,6 +58,22 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 - [ ] Complete the manual interaction and viewport checks on desktop, tablet, and phone.
 - [ ] Collect owner feedback and approve the requirements for a live system.
 
+## Meditation module roadmap
+
+- [x] **Meditation Phase 1 — Public catalog.** Add `/sl/meditations` and `/en/meditations`,
+  desktop and mobile navigation, a footer link, and a responsive catalog with free and paid filters.
+  Use fictional bilingual entries, illustrative local covers, and demo-only preview, download,
+  and purchase buttons. Publish only active entries, sorted by display order.
+- [ ] **Meditation Phase 2 — Catalog administration.** Add authorized creation, editing,
+  publishing, ordering, and cover replacement. Validate the bilingual fields, duration, and price.
+  Review and replace the illustrative content with the owner's titles, descriptions, and photographs.
+- [ ] **Meditation Phase 3 — Audio and free downloads.** Add validated uploads, private
+  media storage, accessible playback, and controlled download links. Keep storage URLs out of
+  the public catalog and publish only audio the owner has approved for the intended use.
+- [ ] **Meditation Phase 4 — Paid access.** Add verified checkout, purchase records,
+  and access checks for paid audio. Confirm refund handling and test the purchase and playback
+  flows before enabling live sales.
+
 ## Phase 3 — Supabase database schema, authentication, and security policies (deferred)
 
 - [ ] Add SQL migrations for the complete PostgreSQL schema, constraints, indexes, triggers, and audit fields.

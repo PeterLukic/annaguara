@@ -8,6 +8,7 @@
     "home": "Home",
     "about": "About",
     "services": "Services",
+    "meditations": "Meditations",
     "gallery": "Gallery",
     "contact": "Contact",
     "book": "Book an appointment",
@@ -115,6 +116,30 @@
     "valueThree": "Clarity, privacy, and consent",
     "ctaTitle": "Would you like to know whether AnnaGuara is for you?",
     "ctaText": "Start with a question. No obligation, at your own pace."
+  },
+  "Meditations": {
+    "eyebrow": "Guided practice",
+    "title": "Meditations",
+    "intro": "Explore short and longer practices for the start of the day, a quiet pause, or winding down in the evening.",
+    "notice": "The meditations and prices are fictional examples. The covers are illustrative, and all actions are for demonstration.",
+    "filterLabel": "Filter meditations",
+    "filter": {
+      "all": "All meditations",
+      "free": "Free",
+      "paid": "Paid"
+    },
+    "results": "{count, plural, =0 {No meditations match this filter.} one {# meditation} other {# meditations}}",
+    "paidStatus": "Paid",
+    "actions": {
+      "preview": "Preview (demo)",
+      "download": "Download (demo)",
+      "purchase": "Purchase (demo)"
+    },
+    "feedback": {
+      "preview": "Audio previews are planned for a later phase.",
+      "download": "Downloads will become available when recordings are added.",
+      "purchase": "Purchases are simulated in this catalog. No payment was taken."
+    }
   },
   "Gallery": {
     "eyebrow": "Gallery",

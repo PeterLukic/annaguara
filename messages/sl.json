@@ -8,6 +8,7 @@
     "home": "Domov",
     "about": "O nas",
     "services": "Storitve",
+    "meditations": "Meditacije",
     "gallery": "Galerija",
     "contact": "Kontakt",
     "book": "Rezerviraj termin",
@@ -115,6 +116,30 @@
     "valueThree": "Jasnost, zasebnost in soglasje",
     "ctaTitle": "Bi radi izvedeli, ali je AnnaGuara za vas?",
     "ctaText": "Začnite z vprašanjem. Brez obveznosti, v svojem ritmu."
+  },
+  "Meditations": {
+    "eyebrow": "Vodena praksa",
+    "title": "Meditacije",
+    "intro": "Raziščite krajše in daljše prakse za začetek dneva, miren premor ali večerno umiritev.",
+    "notice": "Meditacije in cene so izmišljeni primeri. Naslovnice so ilustrativne, vsi gumbi pa so namenjeni prikazu.",
+    "filterLabel": "Filtrirajte meditacije",
+    "filter": {
+      "all": "Vse meditacije",
+      "free": "Brezplačne",
+      "paid": "Plačljive"
+    },
+    "results": "{count, plural, =0 {Nobena meditacija ne ustreza filtru.} one {# meditacija} two {# meditaciji} few {# meditacije} other {# meditacij}}",
+    "paidStatus": "Plačljiva",
+    "actions": {
+      "preview": "Predogled (demo)",
+      "download": "Prenesi (demo)",
+      "purchase": "Kupi (demo)"
+    },
+    "feedback": {
+      "preview": "Zvočni predogledi so načrtovani za poznejšo fazo.",
+      "download": "Prenos bo na voljo, ko bodo dodani posnetki.",
+      "purchase": "Nakup je simuliran. Plačilo ni bilo izvedeno."
+    }
   },
   "Gallery": {
     "eyebrow": "Galerija",

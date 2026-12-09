@@ -11,6 +11,7 @@ export const publicRoutes = [
   "",
   "/about",
   "/services",
+  "/meditations",
   "/gallery",
   "/contact",
   "/booking",

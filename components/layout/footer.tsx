@@ -27,6 +27,7 @@ export async function Footer() {
           <ul className="mt-5 space-y-3 text-sm text-white/70">
             <li><Link className="transition hover:text-white" href="/about">{nav("about")}</Link></li>
             <li><Link className="transition hover:text-white" href="/services">{nav("services")}</Link></li>
+            <li><Link className="transition hover:text-white" href="/meditations">{nav("meditations")}</Link></li>
             <li><Link className="transition hover:text-white" href="/gallery">{nav("gallery")}</Link></li>
             <li><Link className="transition hover:text-white" href="/contact">{nav("contact")}</Link></li>
           </ul>

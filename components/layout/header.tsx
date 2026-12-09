@@ -13,6 +13,7 @@ const links = [
   {href: "/", key: "home"},
   {href: "/about", key: "about"},
   {href: "/services", key: "services"},
+  {href: "/meditations", key: "meditations"},
   {href: "/gallery", key: "gallery"},
   {href: "/contact", key: "contact"},
 ] as const;
@@ -45,7 +46,7 @@ export function Header() {
           }
         }}
       >
-        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
+        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between px-5 sm:px-8 xl:px-12">
           <div className="flex items-center gap-2.5">
             <Link
               aria-label={`${brand("name")} — ${brand("slogan")}`}
@@ -61,7 +62,7 @@ export function Header() {
             <span className="rounded-full border border-[#c9a96e]/45 bg-[#f7ebd8] px-2 py-1 text-[0.68rem] font-semibold text-[#674735] min-[360px]:px-2.5">{demo("shortTitle")}</span>
           </div>
 
-          <nav aria-label={demo("publicNavigation")} className="hidden items-center gap-5 lg:flex xl:gap-7">
+          <nav aria-label={demo("publicNavigation")} className="hidden items-center gap-3 lg:flex xl:gap-7">
             {links.map((link) => {
               const isActive = isCurrent(link.href);
               return (
@@ -81,9 +82,9 @@ export function Header() {
             })}
           </nav>
 
-          <div className="hidden items-center gap-4 lg:flex">
+          <div className="hidden items-center gap-2 lg:flex xl:gap-4">
             <LocaleSwitcher />
-            <Link className={buttonStyles("primary")} href="/booking">
+            <Link className={`${buttonStyles("primary")} whitespace-nowrap lg:px-4 xl:px-6`} href="/booking">
               {t("book")}
             </Link>
           </div>
