@@ -8,26 +8,13 @@ import {useEffect, useRef, useState, type FormEvent} from "react";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {
-  maxServiceImageBytes, parseServiceDuration, parseServicePrice, serviceImageTypes, serviceTextFields,
-  serviceTextLimits, validateServiceDraft, type ServiceField, type ServiceImageError,
-} from "@/lib/demo/service-validation";
+  catalogImageTypes, parseCatalogDuration, parseCatalogPrice, readCatalogImagePreview, type CatalogImageError,
+} from "@/lib/demo/catalog-fields";
+import {serviceTextFields, serviceTextLimits, validateServiceDraft, type ServiceField} from "@/lib/demo/service-validation";
 import type {DemoService, ServiceDraft} from "@/lib/demo/services";
 
 const languages = {sl: "Slovenščina", en: "English"} as const;
 const emptyText = {sl: "", en: ""};
-
-async function imagePreview(file: File) {
-  const data = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject();
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-  const preview = new window.Image();
-  preview.src = data;
-  await preview.decode();
-  return data;
-}
 
 export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   service?: DemoService;
@@ -47,14 +34,14 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   const [active, setActive] = useState(service?.active ?? true);
   const [image, setImage] = useState(service?.image ?? "");
   const [reading, setReading] = useState(false);
-  const [imageError, setImageError] = useState<ServiceImageError>();
+  const [imageError, setImageError] = useState<CatalogImageError>();
   const [saveFailure, setSaveFailure] = useState<{catalogRejected: boolean}>();
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const formError = useRef<HTMLParagraphElement>(null);
   const lastOrder = service ? serviceCount : serviceCount + 1;
   const draft: ServiceDraft = {
-    ...copy, priceCents: parseServicePrice(price), duration: parseServiceDuration(duration), image, active, order,
+    ...copy, priceCents: parseCatalogPrice(price), duration: parseCatalogDuration(duration), image, active, order,
   };
   const errors = validateServiceDraft(draft);
   if (!price.trim()) errors.price = "required";
@@ -83,23 +70,11 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
 
   async function pickImage(file: File) {
     setImageError(undefined);
-    if (!serviceImageTypes.includes(file.type)) {
-      setImageError("imageFormat");
-      return;
-    }
-    if (file.size > maxServiceImageBytes) {
-      setImageError("imageSize");
-      return;
-    }
-
     setReading(true);
-    try {
-      setImage(await imagePreview(file));
-    } catch {
-      setImageError("imageRead");
-    } finally {
-      setReading(false);
-    }
+    const result = await readCatalogImagePreview(file);
+    if ("error" in result) setImageError(result.error);
+    else setImage(result.src);
+    setReading(false);
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -169,7 +144,7 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
         <div className="min-w-0">
           <label className="block cursor-pointer">
             <span className="field-label">{t("photo")} <span className="font-normal">({t("optional")})</span></span>
-            <input accept={serviceImageTypes.join(",")} aria-describedby={errors.image ? "service-image-hint service-image-error" : "service-image-hint"} aria-invalid={!!errors.image} className="peer sr-only" disabled={reading} onChange={(event) => {
+            <input accept={catalogImageTypes.join(",")} aria-describedby={errors.image ? "service-image-hint service-image-error" : "service-image-hint"} aria-invalid={!!errors.image} className="peer sr-only" disabled={reading} onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
               if (file) void pickImage(file);

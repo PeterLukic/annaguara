@@ -14,6 +14,8 @@ export type Meditation = {
   displayOrder: number;
 };
 
+export type MeditationDraft = Omit<Meditation, "id" | "cover"> & {cover?: Meditation["cover"]};
+
 export type PublicMeditation = Pick<Meditation, "id" | "durationMinutes" | "priceCents"> & {
   title: string;
   description: string;

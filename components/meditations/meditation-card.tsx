@@ -30,9 +30,10 @@ export function MeditationCard({meditation}: {meditation: PublicMeditation}) {
           fill
           sizes="(max-width: 639px) 100vw, (max-width: 1152px) 50vw, 560px"
           src={meditation.cover.src}
+          unoptimized={meditation.cover.src.startsWith("data:")}
         />
         <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#38271e]/45 to-transparent" />
-        <span className="absolute bottom-4 left-4 rounded-full bg-[#fff8ee] px-3 py-1.5 text-xs font-semibold text-[#493426] sm:left-5">
+        <span className="absolute bottom-4 left-4 max-w-[calc(100%-2.5rem)] break-words rounded-full bg-[#fff8ee] px-3 py-1.5 text-xs font-semibold text-[#493426] sm:left-5">
           {meditation.category}
         </span>
       </div>

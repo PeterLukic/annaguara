@@ -26,6 +26,16 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Try Preview on each card, Download on each free card, and Purchase on each paid card. Check that the labels and feedback identify the actions as demonstration placeholders, with no audio, file download, or checkout.
 - [ ] Check the catalog at desktop, tablet, and phone widths. Verify the covers, action buttons, price labels, navigation, and keyboard focus remain readable and within the layout.
 
+## Meditation administration
+
+- [ ] Open `/sl/admin/meditations` and `/en/admin/meditations` from the admin navigation. Check the section title, field labels, alerts, and confirmations in both languages and verify the editor on a phone.
+- [ ] Add a meditation with both localized titles, descriptions, and categories, a valid duration, and a price of `0`. Leave the cover, status, and order at their defaults. Check the success message, default cover, active status, and last position. Reopen the entry and check its generated ID.
+- [ ] Submit an empty editor, then try whitespace-only text, a blank or negative price, a value with three decimal places, and a zero, fractional, or out-of-range duration. Verify the general alert, red borders, inline messages, and focus on the first invalid field. Check that the editor keeps the entered values and that the catalog and success messages change only after a valid save, in both Add and Edit.
+- [ ] Add or replace a JPEG, PNG, or WebP cover and check the local preview. Try an unsupported, corrupt, and larger-than-5-MB file. Check the inline error and that saving is blocked. Discard the rejected file or select a supported image and verify that the error clears.
+- [ ] Follow **View public catalog** in the same tab and language. Verify the new entry appears under All and Free. Edit the title, description, category, duration, cover, and price to a positive amount. Check that the same ID is retained and the updated entry moves from Free to Paid with the purchase placeholder.
+- [ ] Move a meditation using the arrow controls and set its position in the editor. Verify that All, Free, and Paid respect the relative positions. Deactivate the entry and confirm it is hidden publicly, then reactivate it. Deactivate every entry and check the public empty state.
+- [ ] Start deleting a meditation, cancel, then confirm the deletion. Check that the entry is gone in both views and that the remaining positions are consecutive. Reload the page and verify that the four original entries return and that preview covers reset.
+
 ## Booking preview
 
 - [ ] Open booking from the homepage, then from a different service card. The second entry point should preselect that service.

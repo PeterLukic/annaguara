@@ -3,12 +3,15 @@
 import {createContext, useContext, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from "react";
 
 import {demoSlotsFor, initialAdminSlots, seedDemoReservations, type DemoReservation, type DemoSlot, type ReservationSelection} from "@/lib/demo/data";
+import {meditationTextFields, validateMeditationDraft} from "@/lib/demo/meditation-validation";
+import {defaultMeditationCover, demoMeditations} from "@/lib/demo/meditations";
 import {
   firstDemoPaymentId, initialPaymentSettings, paymentFromBooking, seedDemoPayments, setExampleStatus,
   type DemoPayment, type PaymentMethod, type PaymentSettings, type PaymentStatus,
 } from "@/lib/demo/payments";
 import {defaultServiceImage, serviceTextFields, validateServiceDraft} from "@/lib/demo/service-validation";
 import {placeService, seedServices, type DemoService, type ServiceDraft} from "@/lib/demo/services";
+import type {Meditation, MeditationDraft} from "@/lib/meditations";
 
 const DemoContext = createContext<{
   today: string;
@@ -16,6 +19,9 @@ const DemoContext = createContext<{
   saveService: (service: ServiceDraft, id?: string) => boolean;
   removeService: (id: string) => boolean;
   serviceInUse: (id: string) => boolean;
+  meditations: Meditation[];
+  saveMeditation: (draft: MeditationDraft, id?: string) => boolean;
+  removeMeditation: (id: string) => boolean;
   slots: DemoSlot[];
   setSlots: Dispatch<SetStateAction<DemoSlot[]>>;
   nextSlotId: () => string;
@@ -27,11 +33,17 @@ const DemoContext = createContext<{
   updateStatus: (reference: string, status: PaymentStatus) => void;
 } | null>(null);
 
+function assignMeditationPositions(items: Meditation[]) {
+  return items.map((item, index) => item.displayOrder === index + 1 ? item : {...item, displayOrder: index + 1});
+}
+
 export function DemoProvider({children, today}: {children: ReactNode; today: string}) {
   const [services, setServices] = useState(seedServices);
+  const [meditations, setMeditations] = useState(() => assignMeditationPositions([...demoMeditations].sort((a, b) => a.displayOrder - b.displayOrder)));
   const [slots, setSlots] = useState(() => initialAdminSlots(today));
   const slotSequence = useRef(0);
   const serviceSequence = useRef(0);
+  const meditationSequence = useRef(0);
   const [settings, setSettings] = useState(initialPaymentSettings);
   const [{reservations, records}, setBookings] = useState(() => ({
     reservations: seedDemoReservations(today), records: seedDemoPayments(today),
@@ -72,6 +84,35 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
     return true;
   }
 
+  function saveMeditation(draft: MeditationDraft, id?: string) {
+    const existing = meditations.find((item) => item.id === id);
+    if (id && !existing) return false;
+    const lastOrder = existing ? meditations.length : meditations.length + 1;
+    if (Object.keys(validateMeditationDraft(draft, lastOrder)).length) return false;
+
+    const item: Meditation = {
+      ...draft,
+      id: id ?? `demo-meditation-${++meditationSequence.current}`,
+      cover: draft.cover ?? existing?.cover ?? defaultMeditationCover,
+    };
+    for (const field of meditationTextFields) {
+      item[field] = {sl: draft[field].sl.trim(), en: draft[field].en.trim()};
+    }
+
+    setMeditations((current) => {
+      const next = current.filter((entry) => entry.id !== item.id);
+      next.splice(item.displayOrder - 1, 0, item);
+      return assignMeditationPositions(next);
+    });
+    return true;
+  }
+
+  function removeMeditation(id: string) {
+    if (!meditations.some((item) => item.id === id)) return false;
+    setMeditations((current) => assignMeditationPositions(current.filter((item) => item.id !== id)));
+    return true;
+  }
+
   function addReservation(selection: ReservationSelection, method: PaymentMethod | null) {
     const service = services.find((item) => item.id === selection.serviceId && item.active);
     if (!service || !demoSlotsFor(today, service).some((slot) => slot.date === selection.date && slot.time === selection.time)) return null;
@@ -101,6 +142,7 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
   return (
     <DemoContext.Provider value={{
       today, services, saveService, removeService, serviceInUse, slots, setSlots,
+      meditations, saveMeditation, removeMeditation,
       nextSlotId: () => `example-added-${++slotSequence.current}`,
       settings, setSettings, reservations, records, addReservation, updateStatus,
     }}>

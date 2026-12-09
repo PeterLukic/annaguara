@@ -1,18 +1,27 @@
 "use client";
 
-import {useTranslations} from "next-intl";
+import {useLocale, useTranslations} from "next-intl";
 import {useId, useState} from "react";
 
+import {useDemo} from "@/components/demo/demo-provider";
 import {MeditationCard} from "@/components/meditations/meditation-card";
 import type {PublicMeditation} from "@/lib/meditations";
 
 const filters = ["all", "free", "paid"] as const;
 
-export function MeditationCatalog({items}: {items: PublicMeditation[]}) {
+export function MeditationCatalog() {
   const t = useTranslations("Meditations");
+  const language = useLocale() === "sl" ? "sl" : "en";
+  const {meditations} = useDemo();
   const groupName = useId();
   const [filter, setFilter] = useState<(typeof filters)[number]>("all");
-  const visible = filter === "all" ? items : items.filter((item) => filter === "free" ? item.priceCents === 0 : item.priceCents > 0);
+  const active = meditations.filter((item) => item.active);
+  const visible: PublicMeditation[] = active
+    .filter((item) => filter === "all" || (filter === "free" ? item.priceCents === 0 : item.priceCents > 0))
+    .map(({id, title, description, category, cover, durationMinutes, priceCents}) => ({
+      id, title: title[language], description: description[language], category: category[language],
+      cover: {src: cover.src, alt: cover.alt[language]}, durationMinutes, priceCents,
+    }));
 
   return (
     <div className="mt-8 sm:mt-10">
@@ -29,7 +38,7 @@ export function MeditationCatalog({items}: {items: PublicMeditation[]}) {
           ))}
         </div>
       </fieldset>
-      <p className="mt-3 text-sm text-[#68584d]" role="status">{t("results", {count: visible.length})}</p>
+      <p className="mt-3 text-sm text-[#68584d]" role="status">{active.length ? t("results", {count: visible.length}) : t("empty")}</p>
       {visible.length > 0 && (
         <ul className="mt-5 grid gap-5 sm:grid-cols-2 sm:gap-6 lg:gap-8">
           {visible.map((meditation) => <li className="min-w-0" key={meditation.id}><MeditationCard meditation={meditation} /></li>)}

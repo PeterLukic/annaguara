@@ -64,12 +64,14 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   desktop and mobile navigation, a footer link, and a responsive catalog with free and paid filters.
   Use fictional bilingual entries, illustrative local covers, and demo-only preview, download,
   and purchase buttons. Publish only active entries, sorted by display order.
-- [ ] **Meditation Phase 2 — Catalog administration.** Add authorized creation, editing,
-  publishing, ordering, and cover replacement. Validate the bilingual fields, duration, and price.
-  Review and replace the illustrative content with the owner's titles, descriptions, and photographs.
+- [x] **Meditation Phase 2 — Demo catalog administration.** Add `/sl/admin/meditations`
+  and `/en/admin/meditations` for creation, editing, confirmed deletion, activation, ordering,
+  pricing, and local cover previews. Validate the bilingual fields and reuse the shared catalog
+  state across public and administration routes in the same locale. A full reload restores the examples.
 - [ ] **Meditation Phase 3 — Audio and free downloads.** Add validated uploads, private
   media storage, accessible playback, and controlled download links. Keep storage URLs out of
-  the public catalog and publish only audio the owner has approved for the intended use.
+  the public catalog and publish only audio the owner has approved for the intended use. Protect
+  live editing and review the catalog with the owner's final titles, descriptions, and photographs.
 - [ ] **Meditation Phase 4 — Paid access.** Add verified checkout, purchase records,
   and access checks for paid audio. Confirm refund handling and test the purchase and playback
   flows before enabling live sales.

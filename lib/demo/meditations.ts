@@ -1,5 +1,10 @@
 import type {Meditation} from "@/lib/meditations";
 
+export const defaultMeditationCover: Meditation["cover"] = {
+  src: "/images/annaguara-hero.png",
+  alt: {sl: "S soncem osijan studio s keramiko in travniškim cvetjem", en: "A sunlit studio with ceramics and meadow flowers"},
+};
+
 export const demoMeditations = [
   {
     id: "morning-peace",
@@ -9,10 +14,7 @@ export const demoMeditations = [
       en: "A short morning meditation to notice your breath and take a quiet moment before the day begins.",
     },
     category: {sl: "Jutranja praksa", en: "Morning practice"},
-    cover: {
-      src: "/images/annaguara-hero.png",
-      alt: {sl: "S soncem osijan studio s keramiko in travniškim cvetjem", en: "A sunlit studio with ceramics and meadow flowers"},
-    },
+    cover: defaultMeditationCover,
     durationMinutes: 15,
     priceCents: 0,
     active: true,

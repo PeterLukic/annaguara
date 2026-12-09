@@ -1,6 +1,6 @@
 "use client";
 
-import {CalendarDays, Clock3, Images, LayoutDashboard, ListChecks, Settings, Sparkles, Ticket, Wallet} from "lucide-react";
+import {CalendarDays, Clock3, Headphones, Images, LayoutDashboard, ListChecks, Settings, Sparkles, Ticket, Wallet} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import type {ReactNode} from "react";
 
@@ -16,6 +16,7 @@ const icons = {
   bookings: ListChecks,
   payments: Wallet,
   services: Sparkles,
+  meditations: Headphones,
   workshops: Ticket,
   gallery: Images,
   settings: Settings,
