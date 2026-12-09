@@ -93,10 +93,6 @@ export function MeditationEditor({meditation, count, onSave, onCancel}: {
       <h2 className="font-serif text-2xl" id="meditation-editor-title" ref={heading} tabIndex={-1}>{t(meditation ? "edit" : "add")}</h2>
       <p className="text-sm text-[#68584d]">{t("requiredFields")}</p>
       {showAlert && <p className="rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]" ref={alert} role="alert" tabIndex={-1}>{t("saveError")}</p>}
-      <label className="block max-w-sm">
-        <span className="field-label">{t("id")}</span>
-        <input className="field-input" placeholder={t("generatedId")} readOnly value={meditation?.id ?? ""} />
-      </label>
       <div className="grid gap-4 md:grid-cols-2">
         {(["sl", "en"] as const).map((language) => (
           <fieldset className="min-w-0 space-y-3 rounded-xl border border-[#493426]/12 p-4" key={language}>
