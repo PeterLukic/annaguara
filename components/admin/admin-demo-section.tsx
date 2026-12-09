@@ -6,6 +6,7 @@ import {useLocale, useTranslations} from "next-intl";
 import {useState} from "react";
 
 import {DemoAvailability} from "@/components/admin/demo-availability";
+import {DemoMeditationSales} from "@/components/admin/demo-meditation-sales";
 import {DemoMeditations} from "@/components/admin/demo-meditations";
 import {DemoPayments} from "@/components/admin/demo-payments";
 import {DemoPaymentSettings} from "@/components/admin/demo-payment-settings";
@@ -35,6 +36,7 @@ export function AdminDemoSection({section}: {section: DemoAdminSection}) {
       {section === "payments" && <DemoPayments />}
       {section === "services" && <DemoServices />}
       {section === "meditations" && <DemoMeditations />}
+      {section === "meditation-sales" && <DemoMeditationSales />}
       {section === "workshops" && <Workshops />}
       {section === "gallery" && <Gallery />}
       {section === "settings" && <><Settings /><DemoPaymentSettings /></>}

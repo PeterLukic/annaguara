@@ -23,7 +23,7 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Open `/sl/meditations` and `/en/meditations` from the desktop navigation, mobile menu, and footer. Switch languages on the catalog page and check the active navigation item in both languages.
 - [ ] Verify the four cards show the localized title, cover, description, category, duration, and price. Check Morning Peace (15 min) and Evening Relaxation (20 min) show **Free** or **Brezplačno**. Check Inner Harmony (30 min) shows EUR 9.90 and Deep Relaxation (45 min) shows EUR 14.90 in the locale's currency format.
 - [ ] Switch between All, Free, and Paid. Check the counts are four, two, and two, and that each filter keeps the original display order. Use Tab and the arrow keys to try the filters with a keyboard.
-- [ ] Before attaching audio, verify that free cards explain why listening and downloading are unavailable and paid cards explain why a preview is unavailable. Try Buy meditation on a paid card and check the demo message without opening checkout.
+- [ ] Before attaching audio, verify that free cards explain why listening and downloading are unavailable and paid cards explain why a preview is unavailable. Check that Buy meditation opens the demo checkout only on paid cards.
 - [ ] Check the catalog at desktop, tablet, and phone widths. Verify the covers, action buttons, price labels, navigation, and keyboard focus remain readable and within the layout.
 
 ## Meditation administration
@@ -32,21 +32,32 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Add a meditation with both localized titles, descriptions, and categories, a valid duration, and a price of `0`. Leave the cover, status, and order at their defaults. Check the success message, default cover, active status, and last position. Confirm the ID field is hidden in both Add and Edit.
 - [ ] Submit an empty editor, then try whitespace-only text, a blank or negative price, a value with three decimal places, and a zero, fractional, or out-of-range duration. Verify the general alert, red borders, inline messages, and focus on the first invalid field. Check that the editor keeps the entered values and that the catalog and success messages change only after a valid save, in both Add and Edit.
 - [ ] Add or replace a JPEG, PNG, or WebP cover and check the local preview. Try an unsupported, corrupt, and larger-than-5-MB file. Check the inline error and that saving is blocked. Discard the rejected file or select a supported image and verify that the error clears.
-- [ ] Follow **View public catalog** in the same tab and language. Verify the new entry appears under All and Free. Edit the title, description, category, duration, cover, and price to a positive amount. Check that the original entry updates without creating a duplicate and moves from Free to Paid with the purchase placeholder.
+- [ ] Follow **View public catalog** in the same tab and language. Verify the new entry appears under All and Free. Edit the title, description, category, duration, cover, and price to a positive amount. Check that the original entry updates without creating a duplicate and moves from Free to Paid with the demo checkout button.
 - [ ] Move a meditation using the arrow controls and set its position in the editor. Verify that All, Free, and Paid respect the relative positions. Deactivate the entry and confirm it is hidden publicly, then reactivate it. Deactivate every entry and check the public empty state.
 - [ ] Start deleting a meditation, cancel, then confirm the deletion. Check that the entry is gone in both views and that the remaining positions are consecutive. Reload the page and verify that the four original entries return and that preview covers reset.
 
 ## Meditation audio
 
-Use only fictional or non-confidential recordings you have permission to use. The browser holds all selected files in memory, including paid full recordings. Production paid access requires private server-side storage and verified purchases.
+Use only fictional or non-confidential recordings you have permission to use. The browser holds all selected files in memory, including paid full recordings. Production paid access requires private server-side storage, verified Stripe payments, and server-side authorization.
 
 - [ ] In Administration → Meditations, attach a valid MP3 under 100 MB. Verify the filename, size, and detected duration. Listen in the editor and confirm that playback starts only after pressing Play.
 - [ ] Try a non-MP3 file, a non-audio file renamed `.mp3`, and an MP3 larger than 100 MB. Verify the localized inline error, that saving is blocked, and that discarding the rejected file keeps the previous recording.
 - [ ] Play and pause a recording, seek to a new position, and adjust volume. Check loading and time displays. Start a second recording and verify that the first pauses. Try Tab and the arrow keys on player controls and check the layout on a phone.
 - [ ] Replace a recording while it is playing, then remove it. Verify the previous audio stops and that Save updates the public card. Repeat a replacement and cancel editing to check that the original saved recording returns. Delete an entry with audio and verify that its public card disappears.
 - [ ] Attach a full recording to a free meditation, save, and follow **View public catalog** in the same tab and language. Verify that **Listen to meditation** plays the entire recording and **Download MP3** saves it using the original filename.
-- [ ] Attach only a full recording to a paid meditation. Verify that the public card reports a missing preview and offers neither full playback nor download. Attach a different preview MP3 and check that **Listen to preview** plays that file only. Verify **Buy meditation** still shows the demo message.
+- [ ] Attach only a full recording to an unpurchased paid meditation. Verify that the public card reports a missing preview and offers neither full playback nor download. Attach a different preview MP3 and check that **Listen to preview** plays that file only.
 - [ ] Repeat key checks in Slovenian and English. Navigate between the editor and catalog in the same locale to check that saved files remain available. Reload the page and confirm that the original catalog returns with no attached audio.
+
+## Meditation demo checkout and sales
+
+- [ ] Open **Buy meditation** on a paid card. Check the cover, title, description, duration, MP3 product label, EUR total, and illustrative Stripe Checkout pane. Full card payment should be the only method, with no card fields or registration. Try Escape or Return to catalog and check that canceling creates no sale.
+- [ ] Submit a malformed email and then a valid fictional address such as `visitor@example.com` without agreeing to the terms. Check both errors and focus behavior. Agree to the terms and confirm simulated card payment. Verify the localized confirmation and reference, with wording that a download link would be emailed only in production.
+- [ ] Buy a meditation with different full and preview MP3s. Check that confirmation and the catalog give full playback and **Download MP3** using the original filename. Return to the catalog and navigate away and back within the same tab and language. Check that access remains and Buy meditation is replaced by the purchased label. Rapidly press the confirmation button on another checkout and verify that it creates just one sale.
+- [ ] Buy a paid meditation without a full MP3. Verify that the confirmation explains the missing recording and gives no download link, even when a preview is attached. Add a full recording in the same session and verify access from the catalog.
+- [ ] Open **Meditation sales** and check the reference, meditation title, fictional email, purchase date, original EUR price, and payment status. Search by email or reference and filter Paid and Refunded. Change the price of a purchased meditation and verify that the original sale still shows the purchase price.
+- [ ] Cancel a simulated refund once, then confirm it. Check that the original row becomes Refunded, revenue decreases by the original price, and the number of purchased meditations drops. Return to the paid card and verify access is back to preview-only and Buy meditation is available again. A previously downloaded file remains on the device.
+- [ ] Play and download a free meditation. Verify that it requires no purchase and does not add a sales record. Check that meditation sales and refunds do not change the appointment payment ledger.
+- [ ] Try the checkout and sales screens in both languages and on a phone. Reload the page and verify that sales, refunds, and purchase access reset together with the local recordings.
 
 ## Booking preview
 

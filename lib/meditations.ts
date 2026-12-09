@@ -33,4 +33,5 @@ export type PublicMeditation = Pick<Meditation, "id" | "durationMinutes" | "pric
   category: string;
   cover: {src: string; alt: string};
   recording?: MeditationRecording;
+  purchased: boolean;
 };

@@ -6,6 +6,7 @@ export const demoAdminSections = [
   "payments",
   "services",
   "meditations",
+  "meditation-sales",
   "workshops",
   "gallery",
   "settings",

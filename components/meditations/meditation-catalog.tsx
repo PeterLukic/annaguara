@@ -12,17 +12,20 @@ const filters = ["all", "free", "paid"] as const;
 export function MeditationCatalog() {
   const t = useTranslations("Meditations");
   const language = useLocale() === "sl" ? "sl" : "en";
-  const {meditations} = useDemo();
+  const {meditations, unlockedMeditationIds} = useDemo();
   const groupName = useId();
   const [filter, setFilter] = useState<(typeof filters)[number]>("all");
   const active = meditations.filter((item) => item.active);
   const visible: PublicMeditation[] = active
     .filter((item) => filter === "all" || (filter === "free" ? item.priceCents === 0 : item.priceCents > 0))
-    .map(({id, title, description, category, cover, durationMinutes, priceCents, audio}) => ({
-      id, title: title[language], description: description[language], category: category[language],
-      cover: {src: cover.src, alt: cover.alt[language]}, durationMinutes, priceCents,
-      recording: priceCents === 0 ? audio?.full : audio?.preview,
-    }));
+    .map(({id, title, description, category, cover, durationMinutes, priceCents, audio}) => {
+      const purchased = unlockedMeditationIds.has(id);
+      return {
+        id, title: title[language], description: description[language], category: category[language],
+        cover: {src: cover.src, alt: cover.alt[language]}, durationMinutes, priceCents, purchased,
+        recording: priceCents === 0 || purchased ? audio?.full : audio?.preview,
+      };
+    });
 
   return (
     <div className="mt-8 sm:mt-10">

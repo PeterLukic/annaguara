@@ -3,6 +3,7 @@
 import {createContext, useContext, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from "react";
 
 import {demoSlotsFor, initialAdminSlots, seedDemoReservations, type DemoReservation, type DemoSlot, type ReservationSelection} from "@/lib/demo/data";
+import {meditationCheckoutSchema, type MeditationSale} from "@/lib/demo/meditation-sales";
 import {meditationTextFields, validateMeditationDraft} from "@/lib/demo/meditation-validation";
 import {defaultMeditationCover, demoMeditations} from "@/lib/demo/meditations";
 import {
@@ -22,6 +23,10 @@ const DemoContext = createContext<{
   meditations: Meditation[];
   saveMeditation: (draft: MeditationDraft, id?: string) => boolean;
   removeMeditation: (id: string) => boolean;
+  meditationSales: MeditationSale[];
+  unlockedMeditationIds: ReadonlySet<string>;
+  purchaseMeditation: (id: string, priceCents: number, email: string, accepted: boolean) => boolean;
+  refundMeditation: (reference: string) => boolean;
   slots: DemoSlot[];
   setSlots: Dispatch<SetStateAction<DemoSlot[]>>;
   nextSlotId: () => string;
@@ -40,10 +45,13 @@ function assignMeditationPositions(items: Meditation[]) {
 export function DemoProvider({children, today}: {children: ReactNode; today: string}) {
   const [services, setServices] = useState(seedServices);
   const [meditations, setMeditations] = useState(() => assignMeditationPositions([...demoMeditations].sort((a, b) => a.displayOrder - b.displayOrder)));
+  const [meditationSales, setMeditationSales] = useState<MeditationSale[]>([]);
+  const unlockedMeditationIds = new Set(meditationSales.filter((sale) => sale.status === "paid").map((sale) => sale.meditationId));
   const [slots, setSlots] = useState(() => initialAdminSlots(today));
   const slotSequence = useRef(0);
   const serviceSequence = useRef(0);
   const meditationSequence = useRef(0);
+  const meditationSaleSequence = useRef(0);
   const [settings, setSettings] = useState(initialPaymentSettings);
   const [{reservations, records}, setBookings] = useState(() => ({
     reservations: seedDemoReservations(today), records: seedDemoPayments(today),
@@ -114,6 +122,35 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
     return true;
   }
 
+  function purchaseMeditation(id: string, priceCents: number, email: string, accepted: boolean) {
+    const checkout = meditationCheckoutSchema.safeParse({email, accepted});
+    const item = meditations.find((meditation) => meditation.id === id && meditation.active);
+    if (!checkout.success || !item || item.priceCents <= 0 || item.priceCents !== priceCents) return false;
+    if (unlockedMeditationIds.has(id)) return true;
+
+    const sale: MeditationSale = {
+      reference: `MED-DEMO-${++meditationSaleSequence.current}`,
+      meditationId: id,
+      title: {...item.title},
+      email: checkout.data.email,
+      purchasedAt: Date.now(),
+      priceCents: item.priceCents,
+      status: "paid",
+    };
+    setMeditationSales((current) => current.some((existing) => existing.meditationId === id && existing.status === "paid")
+      ? current
+      : [sale, ...current]);
+    return true;
+  }
+
+  function refundMeditation(reference: string) {
+    if (!meditationSales.some((sale) => sale.reference === reference && sale.status === "paid")) return false;
+    setMeditationSales((current) => current.map((sale) => sale.reference === reference && sale.status === "paid"
+      ? {...sale, status: "refunded"}
+      : sale));
+    return true;
+  }
+
   function addReservation(selection: ReservationSelection, method: PaymentMethod | null) {
     const service = services.find((item) => item.id === selection.serviceId && item.active);
     if (!service || !demoSlotsFor(today, service).some((slot) => slot.date === selection.date && slot.time === selection.time)) return null;
@@ -144,6 +181,7 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
     <DemoContext.Provider value={{
       today, services, saveService, removeService, serviceInUse, slots, setSlots,
       meditations, saveMeditation, removeMeditation,
+      meditationSales, unlockedMeditationIds, purchaseMeditation, refundMeditation,
       nextSlotId: () => `example-added-${++slotSequence.current}`,
       settings, setSettings, reservations, records, addReservation, updateStatus,
     }}>

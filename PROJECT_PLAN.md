@@ -72,11 +72,15 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   recordings and previews up to 100 MB. Keep files in the locale's demo state and use temporary
   object URLs for playback and free downloads. Public paid cards use only their separate preview.
   A full reload clears attachments. Use fictional or non-confidential audio for prototype testing.
-- [ ] **Meditation Phase 4 — Paid access.** Add verified checkout, purchase records,
-  and access checks for paid audio. Client-side demo state is accessible to the browser. Genuine
-  paid audio protection requires private server-side storage and verified purchases, with access
-  granted by the server. Protect live editing, review the owner's final media, and test refund,
-  purchase, and playback flows before enabling live sales.
+- [x] **Meditation Phase 4 — Demo purchases and downloads.** Add simulated full card checkout
+  using fictional details. Unlock full paid audio and downloads for the current locale session.
+  Record digital sales separately from appointment payments and keep the original price on each
+  sale. Simulated refunds end the demo entitlement. Previously downloaded files stay on the device.
+- [ ] **Production paid access (deferred).** Client-side demo state is accessible to the browser,
+  so use only fictional or non-confidential recordings. Genuine paid protection requires private
+  server-side storage, verified Stripe payments, and server-side authorization before issuing
+  playback or download links. Protect live editing, review the owner's final media, and test
+  refund, purchase, and playback flows before enabling live sales.
 
 ## Phase 3 — Supabase database schema, authentication, and security policies (deferred)
 
