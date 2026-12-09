@@ -3,7 +3,7 @@
 import {ArrowDown, ArrowUp, Pencil, Plus, Trash2} from "lucide-react";
 import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
-import {useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 
 import {ServiceEditor} from "@/components/admin/service-editor";
 import {useDemo} from "@/components/demo/demo-provider";
@@ -21,6 +21,14 @@ export function DemoServices() {
   const [pendingDelete, setPendingDelete] = useState<string>();
   const [feedback, setFeedback] = useState<"created" | "updated" | "deleted" | "activated" | "deactivated" | "reordered">();
   const returnFocus = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+
+  useEffect(() => {
+    if (!editor && restoreFocus.current) {
+      returnFocus.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [editor]);
 
   function openEditor(next: DemoService | "new") {
     setPendingDelete(undefined);
@@ -29,8 +37,8 @@ export function DemoServices() {
   }
 
   function closeEditor() {
+    restoreFocus.current = true;
     setEditor(undefined);
-    returnFocus.current?.focus();
   }
 
   function remove(service: DemoService) {
@@ -42,17 +50,20 @@ export function DemoServices() {
 
   return (
     <div className="space-y-5">
-      <button className={`${buttonStyles()} gap-2`} onClick={() => openEditor("new")} ref={returnFocus} type="button">
-        <Plus aria-hidden="true" size={18} />{t("add")}
-      </button>
+      {!editor && (
+        <button className={`${buttonStyles()} gap-2`} onClick={() => openEditor("new")} ref={returnFocus} type="button">
+          <Plus aria-hidden="true" size={18} />{t("add")}
+        </button>
+      )}
       {editor && (
         <ServiceEditor
           key={editor === "new" ? editor : editor.id}
           onCancel={closeEditor}
           onSave={(service) => {
-            saveService(service, editor === "new" ? undefined : editor.id);
+            if (!saveService(service, editor === "new" ? undefined : editor.id)) return false;
             setFeedback(editor === "new" ? "created" : "updated");
             closeEditor();
+            return true;
           }}
           service={editor === "new" ? undefined : editor}
           serviceCount={services.length}
@@ -82,8 +93,9 @@ export function DemoServices() {
                       <Pencil aria-hidden="true" size={15} />{t("edit")}
                     </button>
                     <button className={buttonStyles("secondary")} onClick={() => {
-                      saveService({...service, active: !service.active}, service.id);
-                      setFeedback(service.active ? "deactivated" : "activated");
+                      if (saveService({...service, active: !service.active}, service.id)) {
+                        setFeedback(service.active ? "deactivated" : "activated");
+                      }
                     }} type="button">{t(service.active ? "deactivate" : "activate")}</button>
                     <button aria-expanded={pendingDelete === service.id} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#842f22] hover:bg-[#f8e6df]" onClick={() => {
                       setFeedback(undefined);
@@ -93,12 +105,10 @@ export function DemoServices() {
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#493426]/12 pt-3 text-sm">
                     <span className="mr-1 text-[#68584d]">{t("position", {order: service.order})}</span>
                     <button aria-label={t("moveUp", {name})} className="grid size-11 place-items-center rounded-xl border border-[#493426]/15 hover:bg-[#f3e5d2] disabled:opacity-40" disabled={service.order === 1} onClick={() => {
-                      saveService({...service, order: service.order - 1}, service.id);
-                      setFeedback("reordered");
+                      if (saveService({...service, order: service.order - 1}, service.id)) setFeedback("reordered");
                     }} type="button"><ArrowUp aria-hidden="true" size={17} /></button>
                     <button aria-label={t("moveDown", {name})} className="grid size-11 place-items-center rounded-xl border border-[#493426]/15 hover:bg-[#f3e5d2] disabled:opacity-40" disabled={service.order === services.length} onClick={() => {
-                      saveService({...service, order: service.order + 1}, service.id);
-                      setFeedback("reordered");
+                      if (saveService({...service, order: service.order + 1}, service.id)) setFeedback("reordered");
                     }} type="button"><ArrowDown aria-hidden="true" size={17} /></button>
                   </div>
                 </div>

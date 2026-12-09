@@ -7,16 +7,14 @@ import {useEffect, useRef, useState, type FormEvent} from "react";
 
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
+import {
+  maxServiceImageBytes, parseServiceDuration, parseServicePrice, serviceImageTypes, serviceTextFields,
+  serviceTextLimits, validateServiceDraft, type ServiceField, type ServiceImageError,
+} from "@/lib/demo/service-validation";
 import type {DemoService, ServiceDraft} from "@/lib/demo/services";
 
 const languages = {sl: "Slovenščina", en: "English"} as const;
-const textFields = {name: 100, shortDescription: 300, fullDescription: 3000} as const;
-const textFieldNames = Object.keys(textFields) as (keyof typeof textFields)[];
-const imageTypes = ["image/jpeg", "image/png", "image/webp"];
-const maxImageBytes = 5 * 1024 * 1024;
 const emptyText = {sl: "", en: ""};
-type TextFieldKey = `${keyof typeof textFields}-${keyof typeof languages}`;
-type ImageError = "required" | "imageFormat" | "imageSize" | "imageRead";
 
 async function imagePreview(file: File) {
   const data = await new Promise<string>((resolve, reject) => {
@@ -34,7 +32,7 @@ async function imagePreview(file: File) {
 export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   service?: DemoService;
   serviceCount: number;
-  onSave: (service: ServiceDraft) => void;
+  onSave: (service: ServiceDraft) => boolean;
   onCancel: () => void;
 }) {
   const t = useTranslations("ServiceManagement");
@@ -49,20 +47,48 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   const [active, setActive] = useState(service?.active ?? true);
   const [image, setImage] = useState(service?.image ?? "");
   const [reading, setReading] = useState(false);
-  const [imageError, setImageError] = useState<ImageError>();
-  const [errors, setErrors] = useState({text: [] as TextFieldKey[], price: false, duration: false});
+  const [imageError, setImageError] = useState<ServiceImageError>();
+  const [saveFailure, setSaveFailure] = useState<{catalogRejected: boolean}>();
+  const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const formError = useRef<HTMLParagraphElement>(null);
   const lastOrder = service ? serviceCount : serviceCount + 1;
+  const draft: ServiceDraft = {
+    ...copy, priceCents: parseServicePrice(price), duration: parseServiceDuration(duration), image, active, order,
+  };
+  const errors = validateServiceDraft(draft);
+  if (!price.trim()) errors.price = "required";
+  if (!duration.trim()) errors.duration = "required";
+  if (imageError) errors.image = imageError;
+  const invalid = Object.keys(errors).length > 0;
+  const showFormError = saveFailure && (invalid || saveFailure.catalogRejected);
+
+  function fieldError(field: ServiceField) {
+    return saveFailure ? errors[field] : undefined;
+  }
+  const priceError = fieldError("price");
+  const durationError = fieldError("duration");
 
   useEffect(() => {
     title.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (!saveFailure) return;
+    const firstInvalid = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const target = firstInvalid ?? formError.current;
+    target?.focus({preventScroll: true});
+    (target?.closest("label") ?? target)?.scrollIntoView({block: "center"});
+  }, [saveFailure]);
+
   async function pickImage(file: File) {
     setImageError(undefined);
-    if (!imageTypes.includes(file.type) || !file.size || file.size > maxImageBytes) {
-      setImageError(!imageTypes.includes(file.type) ? "imageFormat" : file.size > maxImageBytes ? "imageSize" : "imageRead");
+    if (!serviceImageTypes.includes(file.type)) {
+      setImageError("imageFormat");
+      return;
+    }
+    if (file.size > maxServiceImageBytes) {
+      setImageError("imageSize");
       return;
     }
 
@@ -79,54 +105,30 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (reading) return;
-
-    const missing: TextFieldKey[] = [];
-    const cleaned = {...copy};
-    for (const field of textFieldNames) {
-      cleaned[field] = {sl: copy[field].sl.trim(), en: copy[field].en.trim()};
-      if (!cleaned[field].sl) missing.push(`${field}-sl`);
-      if (!cleaned[field].en) missing.push(`${field}-en`);
-    }
-    const priceValid = /^\d{1,6}(?:[.,]\d{1,2})?$/.test(price.trim());
-    const minutes = Number(duration);
-    const durationValid = /^\d{1,4}$/.test(duration.trim()) && minutes > 0 && minutes <= 1440;
-    setErrors({text: missing, price: !priceValid, duration: !durationValid});
-    if (!image && !imageError) setImageError("required");
-    if (missing.length || !priceValid || !durationValid || !image || imageError) {
-      formError.current?.focus();
-      return;
-    }
-
-    onSave({
-      ...cleaned,
-      priceCents: Math.round(Number(price.replace(",", ".")) * 100),
-      duration: minutes,
-      image,
-      active,
-      order,
-    });
+    if (invalid || !onSave(draft)) setSaveFailure({catalogRejected: !invalid});
   }
 
   return (
-    <form aria-labelledby="service-editor-title" className="demo-panel space-y-5" noValidate onSubmit={save}>
+    <form aria-labelledby="service-editor-title" className="demo-panel space-y-5" noValidate onSubmit={save} ref={form}>
       <h2 className="font-serif text-2xl" id="service-editor-title" ref={title} tabIndex={-1}>{t(service ? "edit" : "add")}</h2>
-      <p className="text-sm text-[#68584d]" ref={formError} tabIndex={-1}>{t("requiredFields")}</p>
+      <p className="text-sm text-[#68584d]">{t("requiredFields")}</p>
+      {showFormError && <p className="rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]" ref={formError} role="alert" tabIndex={-1}>{t("saveError")}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {(["sl", "en"] as const).map((language) => (
           <fieldset className="min-w-0 space-y-3 rounded-xl border border-[#493426]/12 p-4" key={language}>
             <legend className="px-2 font-semibold" lang={language}>{languages[language]}</legend>
-            {textFieldNames.map((field) => {
+            {serviceTextFields.map((field) => {
               const key = `${field}-${language}` as const;
-              const invalid = errors.text.includes(key);
+              const error = fieldError(key);
               const change = (value: string) => setCopy((current) => ({...current, [field]: {...current[field], [language]: value}}));
-              const props = {"aria-describedby": invalid ? `${key}-error` : undefined, "aria-invalid": invalid, lang: language, required: true, maxLength: textFields[field], value: copy[field][language]};
+              const props = {"aria-describedby": error ? `${key}-error` : undefined, "aria-invalid": !!error, lang: language, required: true, maxLength: serviceTextLimits[field], value: copy[field][language]};
               return (
                 <label className="block" key={field}>
-                  <span className="field-label">{t(field)}</span>
+                  <span className="field-label">{t(field)} <span aria-hidden="true">*</span></span>
                   {field === "name"
                     ? <input {...props} className="field-input" onChange={(event) => change(event.target.value)} />
                     : <textarea {...props} className="field-input resize-y" onChange={(event) => change(event.target.value)} rows={field === "shortDescription" ? 2 : 4} />}
-                  {invalid && <span className="field-error block" id={`${key}-error`}>{t("required")}</span>}
+                  {error && <span className="field-error block" id={`${key}-error`}>{t(error)}</span>}
                 </label>
               );
             })}
@@ -135,23 +137,23 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block min-w-0">
-          <span className="field-label">{t("price")}</span>
-          <input aria-describedby={errors.price ? "service-price-error" : undefined} aria-invalid={errors.price} className="field-input" inputMode="decimal" maxLength={14} onChange={(event) => setPrice(event.target.value)} required value={price} />
-          {errors.price && <span className="field-error block" id="service-price-error">{t("priceError")}</span>}
+          <span className="field-label">{t("price")} <span aria-hidden="true">*</span></span>
+          <input aria-describedby={priceError ? "service-price-error" : undefined} aria-invalid={!!priceError} className="field-input" inputMode="decimal" maxLength={14} onChange={(event) => setPrice(event.target.value)} required value={price} />
+          {priceError && <span className="field-error block" id="service-price-error">{t(priceError)}</span>}
         </label>
         <label className="block min-w-0">
-          <span className="field-label">{t("duration")}</span>
-          <input aria-describedby={errors.duration ? "service-duration-error" : undefined} aria-invalid={errors.duration} className="field-input" inputMode="numeric" maxLength={8} onChange={(event) => setDuration(event.target.value)} required value={duration} />
-          {errors.duration && <span className="field-error block" id="service-duration-error">{t("durationError")}</span>}
+          <span className="field-label">{t("duration")} <span aria-hidden="true">*</span></span>
+          <input aria-describedby={durationError ? "service-duration-error" : undefined} aria-invalid={!!durationError} className="field-input" inputMode="numeric" maxLength={8} onChange={(event) => setDuration(event.target.value)} required value={duration} />
+          {durationError && <span className="field-error block" id="service-duration-error">{t(durationError)}</span>}
         </label>
         <label className="block min-w-0">
-          <span className="field-label">{t("order")}</span>
+          <span className="field-label">{t("order")} <span className="font-normal">({t("optional")})</span></span>
           <SelectField onChange={(event) => setOrder(Number(event.target.value))} value={order}>
             {Array.from({length: lastOrder}, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}
           </SelectField>
         </label>
         <label className="block min-w-0">
-          <span className="field-label">{t("status")}</span>
+          <span className="field-label">{t("status")} <span className="font-normal">({t("optional")})</span></span>
           <SelectField onChange={(event) => setActive(event.target.value === "active")} value={active ? "active" : "inactive"}>
             <option value="active">{t("active")}</option>
             <option value="inactive">{t("inactive")}</option>
@@ -166,16 +168,18 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
         )}
         <div className="min-w-0">
           <label className="block cursor-pointer">
-            <input accept={imageTypes.join(",")} aria-describedby={imageError ? "service-image-hint service-image-error" : "service-image-hint"} aria-invalid={!!imageError} className="peer sr-only" disabled={reading} onChange={(event) => {
+            <span className="field-label">{t("photo")} <span className="font-normal">({t("optional")})</span></span>
+            <input accept={serviceImageTypes.join(",")} aria-describedby={errors.image ? "service-image-hint service-image-error" : "service-image-hint"} aria-invalid={!!errors.image} className="peer sr-only" disabled={reading} onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
               if (file) void pickImage(file);
             }} type="file" />
-            <span className={`${buttonStyles("secondary")} gap-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2`}><ImagePlus aria-hidden="true" size={17} />{t(image ? "replacePhoto" : "addPhoto")}</span>
+            <span className={`${buttonStyles("secondary")} gap-2 peer-aria-invalid:border-[#9c3d2c] peer-aria-invalid:hover:border-[#9c3d2c] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2`}><ImagePlus aria-hidden="true" size={17} />{t(image ? "replacePhoto" : "addPhoto")}</span>
           </label>
+          {errors.image && <p className="field-error" id="service-image-error" role="alert">{t(errors.image)}</p>}
           <p className="mt-2 text-sm text-[#68584d]" id="service-image-hint">{t("imageHint")}</p>
           {reading && <p className="mt-1 text-sm" role="status">{t("imageReading")}</p>}
-          {imageError && <p className="field-error" id="service-image-error" role="alert">{t(imageError)}</p>}
+          {imageError && <button className={`${buttonStyles("text")} mt-2`} onClick={() => setImageError(undefined)} type="button">{t("discardPhoto")}</button>}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">

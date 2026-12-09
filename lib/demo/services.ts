@@ -8,12 +8,12 @@ export type ServiceDraft = {
   fullDescription: ServiceText;
   priceCents: number;
   duration: number;
-  image: string;
-  active: boolean;
-  order: number;
+  image?: string;
+  active?: boolean;
+  order?: number;
 };
 
-export type DemoService = ServiceDraft & {
+export type DemoService = Required<ServiceDraft> & {
   id: string;
 };
 

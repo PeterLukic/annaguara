@@ -7,12 +7,13 @@ import {
   firstDemoPaymentId, initialPaymentSettings, paymentFromBooking, seedDemoPayments, setExampleStatus,
   type DemoPayment, type NewDemoPayment, type PaymentSettings, type PaymentStatus,
 } from "@/lib/demo/payments";
+import {defaultServiceImage, serviceTextFields, validateServiceDraft} from "@/lib/demo/service-validation";
 import {placeService, seedServices, type DemoService, type ServiceDraft} from "@/lib/demo/services";
 
 const DemoContext = createContext<{
   today: string;
   services: DemoService[];
-  saveService: (service: ServiceDraft, id?: string) => void;
+  saveService: (service: ServiceDraft, id?: string) => boolean;
   removeService: (id: string) => boolean;
   serviceInUse: (id: string) => boolean;
   slots: DemoSlot[];
@@ -41,8 +42,25 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
       || records.some((record) => record.serviceId === id && record.customer === null && record.date >= today);
   }
 
-  function saveService(service: ServiceDraft, id = `example-service-${++serviceSequence.current}`) {
-    setServices((current) => placeService(current, {...service, id}));
+  function saveService(draft: ServiceDraft, id?: string) {
+    if (Object.keys(validateServiceDraft(draft)).length) return false;
+    const existing = services.find((service) => service.id === id);
+    if (id && !existing) return false;
+
+    const serviceId = id ?? `example-service-${++serviceSequence.current}`;
+    const cleaned = {...draft};
+    for (const field of serviceTextFields) {
+      cleaned[field] = {sl: draft[field].sl.trim(), en: draft[field].en.trim()};
+    }
+
+    setServices((current) => placeService(current, {
+      ...cleaned,
+      id: serviceId,
+      image: draft.image?.trim() || existing?.image || defaultServiceImage,
+      active: draft.active ?? existing?.active ?? true,
+      order: draft.order ?? existing?.order ?? current.length + 1,
+    }));
+    return true;
   }
 
   function removeService(id: string) {
