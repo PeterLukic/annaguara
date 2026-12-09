@@ -37,4 +37,7 @@ Thumbs.db
 supabase/.branches/
 supabase/.temp/
 
+# AI browser testing artifacts
+.playwright-mcp/
+
 

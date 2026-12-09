@@ -1,11 +1,11 @@
 "use client";
 
-import {Circle, CircleCheck, CreditCard, Wallet} from "lucide-react";
+import {Banknote, Circle, CircleCheck, CreditCard} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 
-import {depositFor, euros, paymentMethods, type PaymentMethod, type PaymentPlan, type PaymentSettings} from "@/lib/demo/payments";
+import {euros, paymentMethods, type PaymentMethod, type PaymentSettings} from "@/lib/demo/payments";
 
-const icons = {card: CreditCard, appointment: Wallet};
+const icons = {card: CreditCard, appointment: Banknote};
 
 function CardBrands() {
   return (
@@ -18,23 +18,18 @@ function CardBrands() {
         </span>
         Mastercard
       </span>
-      <span>Apple Pay</span>
-      <span>Google Pay</span>
     </span>
   );
 }
-export function PaymentOptions({settings, price, method, plan, onMethod, onPlan}: {
+export function PaymentOptions({settings, price, method, onMethod}: {
   settings: PaymentSettings;
   price: number;
   method: PaymentMethod | null;
-  plan: PaymentPlan;
   onMethod: (method: PaymentMethod) => void;
-  onPlan: (plan: PaymentPlan) => void;
 }) {
   const t = useTranslations("Payments");
   const locale = useLocale();
   const methods = paymentMethods.filter((item) => settings.methods[item]);
-  const deposit = depositFor(price, settings);
 
   if (!methods.length) return <p className="rounded-xl bg-[#f7ebd8] p-4 leading-6" role="status">{t("noMethods")}</p>;
 
@@ -53,7 +48,7 @@ export function PaymentOptions({settings, price, method, plan, onMethod, onPlan}
                   <Icon aria-hidden="true" className="shrink-0 text-[#92543b]" size={20} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{t(item)}</span>
-                    <span className="mt-1 block text-sm leading-6 text-[#68584d]">{t(`${item}Hint`)}</span>
+                    <span className="mt-1 block text-sm leading-6 text-[#68584d]">{t(`${item}Hint`, {price: euros(price, locale)})}</span>
                     {item === "card" && <CardBrands />}
                   </span>
                   <Indicator aria-hidden="true" className="shrink-0 text-[#92543b]" size={17} />
@@ -64,55 +59,23 @@ export function PaymentOptions({settings, price, method, plan, onMethod, onPlan}
         </div>
       </fieldset>
 
-      {method === "card" && (
-        <fieldset className="min-w-0">
-          <legend className="mb-2 text-sm font-semibold">{t("paymentPlan")}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(["full", "deposit"] as const).filter((item) => item !== "deposit" || deposit > 0).map((item) => (
-              <label className="flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-[#493426]/18 px-3 py-2 has-checked:bg-[#fff8ee]" key={item}>
-                <input checked={plan === item} className="accent-[#493426]" name="demo-payment-plan" onChange={() => onPlan(item)} type="radio" value={item} />
-                <span className="text-sm">{t(item)} · <strong>{euros(item === "full" ? price : deposit, locale)}</strong></span>
-              </label>
-            ))}
-          </div>
-          {settings.depositEnabled && deposit === 0 && <p className="mt-2 text-sm text-[#68584d]">{t("depositUnavailable")}</p>}
-        </fieldset>
-      )}
     </>
   );
 }
 
-export function PaymentSummary({price, method, plan, deposit, complete}: {
+export function PaymentSummary({price, method}: {
   price: number;
   method: PaymentMethod;
-  plan: PaymentPlan;
-  deposit: number;
-  complete: boolean;
 }) {
   const t = useTranslations("Payments");
   const locale = useLocale();
-  const firstAmount = plan === "deposit" ? deposit : price;
-  const status = method === "appointment" ? "payableAtVisit"
-    : complete ? "simulatedPaid" : "cardBeforeConfirmation";
 
   return (
     <section className="rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-serif text-2xl">{t("summary")}</h3>
-        <span className="rounded-full bg-[#f3e5d2] px-3 py-1 text-sm font-semibold">{t(status)}</span>
-      </div>
+      <h3 className="font-serif text-2xl">{t("summary")}</h3>
       <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
         <dt>{t("servicePrice")}</dt><dd className="text-right">{euros(price, locale)}</dd>
         <dt>{t("method")}</dt><dd className="text-right">{t(method)}</dd>
-        <dt>{t("paymentPlan")}</dt><dd className="text-right">{t(plan)}</dd>
-        {method !== "appointment" && (
-          <><dt>{t(plan === "deposit" ? "deposit" : "examplePayment")}</dt><dd className="text-right">{euros(firstAmount, locale)}</dd></>
-        )}
-        {plan !== "full" && (
-          <><dt>{t("balanceAtVisit")}</dt><dd className="text-right">{euros(plan === "deposit" ? price - deposit : price, locale)}</dd></>
-        )}
-        <dt className="mt-1 border-t border-[#493426]/15 pt-2 font-semibold">{t("total")}</dt>
-        <dd className="mt-1 border-t border-[#493426]/15 pt-2 text-right font-semibold">{euros(price, locale)}</dd>
       </dl>
     </section>
   );

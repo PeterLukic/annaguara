@@ -37,11 +37,11 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   and settings views with fictional content.
 - [x] Let the owner add, edit, and delete example slots. Changes appear in the admin
   calendar and dashboard during the current session.
-- [x] Demonstrate card and wallet payment and payment at the appointment with example EUR prices.
-  Show full card payments, optional card deposits, balances, and method-specific statuses.
+- [x] Demonstrate exactly two payment methods with example EUR prices: card payment for the
+  full service price at booking and payment of the full service price at the appointment.
 - [x] Add a fictional payments ledger with metrics, filters, status changes, and refund confirmation.
-- [x] Add shared in-memory settings for each payment method, deposit rules, and the bilingual
-  cancellation and refund policy. Refreshing restores the defaults.
+- [x] Add shared in-memory settings to enable or disable each payment method and edit the
+  bilingual cancellation and refund policy. Refreshing restores the defaults.
 - [x] Provide a manual walkthrough for the owner.
 - [x] Validate the production build and smoke-check both locales, booking links,
   service preselection, administration routes, and the disabled contact endpoint.
@@ -85,7 +85,7 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 - [ ] Record reservations, versioned prices, payment attempts, refunds, and reconciliation
   events in Supabase PostgreSQL with an auditable history.
 - [ ] Create Stripe Checkout sessions on the server. Validate the payable amount and currency against
-  the reservation, stored prices, and deposit rules before creating a session. Use idempotency
+  the reservation, stored price, and selected payment method before creating a session. Use idempotency
   keys for payment creation and refund requests. [Stripe Checkout](https://docs.stripe.com/payments/checkout)
 - [ ] Verify webhook signatures against the raw request body. Deduplicate event IDs in the database
   and reconcile status changes with the provider. Treat browser redirects as display-only signals.
@@ -97,7 +97,7 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   a record of each request, and reconcile its outcome. [Stripe refunds](https://docs.stripe.com/refunds)
 - [ ] Agree on invoicing and fiscal verification for the Slovenian sole proprietorship with the owner,
   accountant, and legal adviser before enabling any payment method. Confirm how the rules apply to
-  card and on-site payments, deposits, and cancellations. [FURS fiscal verification guidance](https://www.fu.gov.si/nadzor/podrocja/davcne_blagajne_in_vezane_knjige_racunov_vkr/)
+  card payments, on-site payments, cancellations, and refunds. [FURS fiscal verification guidance](https://www.fu.gov.si/nadzor/podrocja/davcne_blagajne_in_vezane_knjige_racunov_vkr/)
 
 ## Phase 7 — Gallery, website settings, and email notifications (deferred)
 

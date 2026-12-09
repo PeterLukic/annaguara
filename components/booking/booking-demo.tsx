@@ -12,7 +12,7 @@ import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import {addDays, demoServices, demoSlotsFor, displayDate, type DemoService} from "@/lib/demo/data";
-import {depositFor, euros, type PaymentMethod, type PaymentPlan} from "@/lib/demo/payments";
+import {euros, type PaymentMethod} from "@/lib/demo/payments";
 
 const stages = ["schedule", "details", "payment", "review"] as const;
 type Stage = (typeof stages)[number] | "complete";
@@ -38,7 +38,6 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
   const [details, setDetails] = useState(emptyDetails);
   const [errors, setErrors] = useState<string[]>([]);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
-  const [plan, setPlan] = useState<PaymentPlan>("full");
   const [reference, setReference] = useState("");
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
@@ -48,8 +47,6 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
   const slots = demoSlotsFor(today, service);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
-  const deposit = depositFor(service.priceCents, settings);
-  const paymentPlan = method === "appointment" ? "atAppointment" : plan === "deposit" && deposit > 0 ? "deposit" : "full";
   const paymentAvailable = method && settings.methods[method];
   const language = locale === "sl" ? "sl" : "en";
 
@@ -83,14 +80,14 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
     if (!method || !paymentAvailable || reference) return;
     setReference(addPayment({
       serviceId: service.id, date, time, priceCents: service.priceCents,
-      method, plan: paymentPlan, depositCents: paymentPlan === "deposit" ? deposit : 0,
+      method,
     }));
     setDetails(emptyDetails);
     navigate("complete");
   }
 
   const paymentSummary = method && (
-    <PaymentSummary complete={stage === "complete"} deposit={deposit} method={method} plan={paymentPlan} price={service.priceCents} />
+    <PaymentSummary method={method} price={service.priceCents} />
   );
 
   const summary = (
@@ -138,7 +135,6 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
                 const nextService = demoServices.find((item) => item.id === event.target.value);
                 if (!nextService) return;
                 setServiceId(nextService.id);
-                setPlan("full");
                 setDate("");
                 setTime("");
               }} value={serviceId}>
@@ -217,10 +213,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
 
         {stage === "payment" && (
           <div className="space-y-5">
-            <PaymentOptions method={paymentAvailable ? method : null} onMethod={(value) => {
-              setMethod(value);
-              if (value === "appointment") setPlan("full");
-            }} onPlan={setPlan} plan={paymentPlan} price={service.priceCents} settings={settings} />
+            <PaymentOptions method={paymentAvailable ? method : null} onMethod={setMethod} price={service.priceCents} settings={settings} />
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
               <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => navigate("review")} type="button">{t("continue")}</button>
@@ -257,7 +250,7 @@ export function BookingDemo({today, initialService}: {today: string; initialServ
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
               <button className={buttonStyles()} onClick={() => {
-                setDate(""); setTime(""); setMethod(null); setPlan("full"); setReference(""); navigate("schedule");
+                setDate(""); setTime(""); setMethod(null); setReference(""); navigate("schedule");
               }} type="button">{t("restart")}</button>
               <Link className={buttonStyles("secondary")} href="/">{t("home")}</Link>
             </div>

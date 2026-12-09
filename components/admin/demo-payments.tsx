@@ -1,6 +1,6 @@
 "use client";
 
-import {Banknote, CalendarDays, CircleCheck, Clock3, CreditCard, RotateCcw, X} from "lucide-react";
+import {Banknote, CalendarDays, CircleCheck, Clock3, RotateCcw, X} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 
@@ -15,7 +15,6 @@ const statusColors: Record<PaymentStatus, string> = {
   pending: "bg-[#f3e5d2] text-[#65462f]",
   paid: "bg-[#e6ebdf] text-[#395136]",
   unpaid: "bg-[#f8e6df] text-[#782f24]",
-  partiallyPaid: "bg-[#f3e5d2] text-[#65462f]",
   refunded: "bg-[#e9e9ef] text-[#4c4a61]",
   cancelled: "bg-[#f0ece8] text-[#594b42]",
 };
@@ -46,7 +45,6 @@ export function DemoPayments() {
     {label: "paidMetric", value: totals.paid, icon: CircleCheck},
     {label: "unpaidMetric", value: totals.unpaid, icon: CalendarDays},
     {label: "pendingMetric", value: totals.pending, icon: Clock3},
-    {label: "depositMetric", value: euros(totals.deposits, locale), icon: CreditCard},
     {label: "refundMetric", value: euros(totals.refunds, locale), icon: RotateCcw},
   ] as const;
   const headers = ["bookingReference", "customer", "service", "appointmentDate", "amount", "method", "status", "actions"] as const;
@@ -180,7 +178,6 @@ function PaymentDetails({payment, onClose, onStatus}: {payment: DemoPayment; onC
     {label: "service", value: services(`${payment.serviceId}Name`)},
     {label: "appointmentDate", value: `${displayDate(payment.date, locale)} · ${payment.time}`},
     {label: "method", value: t(payment.method)},
-    {label: "paymentPlan", value: t(payment.plan)},
     {label: "total", value: euros(payment.priceCents, locale)},
     {label: "received", value: euros(payment.receivedCents, locale)},
     {label: "refundedAmount", value: euros(payment.refundedCents, locale)},

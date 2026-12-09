@@ -24,10 +24,11 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Change the service, move between months, pick a highlighted date, and choose a time. Changing the date or service clears the previous time.
 - [ ] Continue with missing details to see validation. Use the example-details button and tick the sample consent checkbox.
 - [ ] In both languages, check that the only choices are card and payment at the appointment.
-  Check that Continue requires selecting a method. Try card payment with both full payment and a deposit.
-  Verify that the card screen shows Visa, Mastercard, Apple Pay and Google Pay, and has no card data fields.
-- [ ] Check the appointment details, method, example price, amount due, and total in the review. With a deposit, verify the deposit plus the remaining balance equals the total. Use Back to change the method.
-- [ ] Pay at the appointment. Verify that the full amount is due at the visit and the confirmation describes the payment as payable at the appointment.
+  Check that Continue requires selecting a method. Verify that card payment states that the full
+  service price is due when booking, shows Visa and Mastercard, and has no card data fields.
+- [ ] Check that the payment summary contains only the total service price and selected payment method.
+  Use Back to change the method and confirm the summary updates.
+- [ ] Choose payment at the appointment. Verify that the full service price is due at the visit.
 - [ ] Confirm the example. The confirmation clearly identifies the preview, and Start again clears the selection and contact details.
 
 ## Administration preview
@@ -44,13 +45,12 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] After a booking preview, use the public footer to go back to Administration in the same language and tab. Find its demo reference in Payments. Confirm that its customer label is fictional and the form details are absent.
 - [ ] Verify the method filter offers only card and payment at the appointment. Change a pending
   card example to Paid in its details dialog and check the totals. Check that the status filter
-  still includes all six statuses.
+  includes Pending, Paid, Unpaid, Refunded, and Cancelled, with no partial-payment status.
 - [ ] On a paid example, open the refund confirmation. Cancel once, then simulate the refund. Check the Refunded status and that the refund amount equals the example amount received.
 - [ ] In Settings, disable each method separately and check the effect using **Open booking preview**
   in the same tab and language. Confirm that settings has only the two method toggles.
-- [ ] Change the deposit to a fixed amount and enter sample policy text in both languages.
-  Verify that the card deposit is offered when it is below the service price, the example
-  policy appears in the review, and payment at the appointment has no deposit option.
+- [ ] Enter sample cancellation and refund policy text in both languages and verify that it appears
+  in the booking review. Confirm there are no amount, percentage, or payment-plan settings.
 - [ ] Turn off all methods and verify booking stops at the payment step with an explanation. Restore defaults to reset settings. Refresh to also reset the example payment records.
 - [ ] On a phone, check that the payment cards and detail dialog fit on screen. Tab through methods and admin controls on a desktop and try closing the payment dialog with Escape.
 
