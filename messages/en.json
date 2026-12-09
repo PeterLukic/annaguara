@@ -121,7 +121,7 @@
     "eyebrow": "Guided practice",
     "title": "Meditations",
     "intro": "Explore short and longer practices for the start of the day, a quiet pause, or winding down in the evening.",
-    "notice": "The meditations and prices are fictional examples. The covers are illustrative, and all actions are for demonstration.",
+    "notice": "The meditations and prices are demonstration examples. Local recordings are available only in this tab and reset on reload. Purchases are simulated.",
     "filterLabel": "Filter meditations",
     "filter": {
       "all": "All meditations",
@@ -132,15 +132,42 @@
     "empty": "There are no active meditations in the catalog yet.",
     "paidStatus": "Paid",
     "actions": {
-      "preview": "Preview (demo)",
-      "download": "Download (demo)",
-      "purchase": "Purchase (demo)"
+      "purchase": "Buy meditation (demo)"
     },
     "feedback": {
-      "preview": "Audio previews are planned for a later phase.",
-      "download": "Downloads will become available when recordings are added.",
       "purchase": "Purchases are simulated in this catalog. No payment was taken."
     }
+  },
+  "MeditationAudio": {
+    "heading": "Meditation audio",
+    "localNotice": "Use only fictional or non-confidential MP3s up to 100 MB. Files stay in this tab and reset on reload.",
+    "fullAudio": "Full audio recording",
+    "previewAudio": "Meditation preview",
+    "fullHint": "The full recording is available for listening and download on free meditations.",
+    "previewHint": "Optional. For paid meditations, visitors can listen only to this separate recording.",
+    "upload": "Upload MP3",
+    "replace": "Replace recording",
+    "remove": "Remove recording",
+    "discard": "Discard selected file",
+    "listenFile": "Listen to recording",
+    "listenFull": "Listen to meditation",
+    "listenPreview": "Listen to preview",
+    "download": "Download MP3",
+    "detectedDuration": "Duration {time}",
+    "checking": "Checking the MP3…",
+    "noFile": "No recording selected.",
+    "audioFormat": "Choose an MP3 audio file.",
+    "audioSize": "Choose an MP3 that is 100 MB or smaller.",
+    "audioRead": "This MP3 could not be read. Choose a playable MP3 file.",
+    "missingFull": "The full recording is unavailable until an MP3 is added in administration.",
+    "missingPreview": "A separate audio preview is currently unavailable.",
+    "pause": "Pause",
+    "seek": "Playback position",
+    "volume": "Volume",
+    "currentTime": "Current time",
+    "totalTime": "Total duration",
+    "loading": "Loading audio…",
+    "playbackError": "This recording could not be played. Try again or choose another recording."
   },
   "Gallery": {
     "eyebrow": "Gallery",

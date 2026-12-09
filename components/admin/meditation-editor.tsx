@@ -2,9 +2,10 @@
 
 import {ImagePlus} from "lucide-react";
 import Image from "next/image";
-import {useTranslations} from "next-intl";
+import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState, type FormEvent} from "react";
 
+import {MeditationAudioFields, useMeditationAudioDraft} from "@/components/admin/meditation-audio-fields";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@/lib/demo/catalog-fields";
 import {meditationTextFields, meditationTextLimits, validateMeditationDraft, type MeditationField} from "@/lib/demo/meditation-validation";
 import {defaultMeditationCover} from "@/lib/demo/meditations";
-import type {Meditation, MeditationDraft} from "@/lib/meditations";
+import {meditationAudioKinds, type Meditation, type MeditationDraft} from "@/lib/meditations";
 
 const languages = {sl: "Slovenščina", en: "English"} as const;
 const emptyText = {sl: "", en: ""};
@@ -24,6 +25,8 @@ export function MeditationEditor({meditation, count, onSave, onCancel}: {
   onCancel: () => void;
 }) {
   const t = useTranslations("MeditationManagement");
+  const language = useLocale() === "sl" ? "sl" : "en";
+  const audioDraft = useMeditationAudioDraft(meditation?.audio);
   const [copy, setCopy] = useState({
     title: meditation?.title ?? emptyText,
     description: meditation?.description ?? emptyText,
@@ -44,11 +47,17 @@ export function MeditationEditor({meditation, count, onSave, onCancel}: {
   const lastOrder = meditation ? count : count + 1;
   const draft: MeditationDraft = {
     ...copy, cover, active, displayOrder, priceCents: parseCatalogPrice(price), durationMinutes: parseCatalogDuration(duration),
+    audio: {full: audioDraft.fields.full.recording, preview: audioDraft.fields.preview.recording},
   };
   const errors = validateMeditationDraft(draft, lastOrder);
   if (!price.trim()) errors.price = "required";
   if (!duration.trim()) errors.duration = "required";
   if (rejectedImage) errors.cover = rejectedImage;
+  for (const kind of meditationAudioKinds) {
+    const error = audioDraft.fields[kind].error;
+    if (error) errors[`${kind}Audio`] = error;
+  }
+  const busy = reading || meditationAudioKinds.some((kind) => audioDraft.fields[kind].checking);
   const invalid = Object.keys(errors).length > 0;
   const showAlert = saveFailure && (invalid || saveFailure.stateRejected);
   const preview = cover ?? defaultMeditationCover;
@@ -84,7 +93,7 @@ export function MeditationEditor({meditation, count, onSave, onCancel}: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (reading) return;
+    if (busy) return;
     if (invalid || !onSave(draft)) setSaveFailure({stateRejected: !invalid});
   }
 
@@ -166,8 +175,9 @@ export function MeditationEditor({meditation, count, onSave, onCancel}: {
           {rejectedImage && <button className={`${buttonStyles("text")} mt-2`} onClick={() => setRejectedImage(undefined)} type="button">{t("discardCover")}</button>}
         </div>
       </div>
+      <MeditationAudioFields draft={audioDraft} title={copy.title[language].trim() || t(meditation ? "edit" : "add")} />
       <div className="flex flex-wrap gap-2">
-        <button className={buttonStyles()} disabled={reading} type="submit">{t(meditation ? "save" : "add")}</button>
+        <button className={buttonStyles()} disabled={busy} type="submit">{t(meditation ? "save" : "add")}</button>
         <button className={buttonStyles("secondary")} onClick={onCancel} type="button">{t("cancel")}</button>
       </div>
     </form>

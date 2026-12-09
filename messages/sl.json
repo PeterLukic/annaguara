@@ -121,7 +121,7 @@
     "eyebrow": "Vodena praksa",
     "title": "Meditacije",
     "intro": "Raziščite krajše in daljše prakse za začetek dneva, miren premor ali večerno umiritev.",
-    "notice": "Meditacije in cene so izmišljeni primeri. Naslovnice so ilustrativne, vsi gumbi pa so namenjeni prikazu.",
+    "notice": "Meditacije in cene so vzorčne. Lokalni posnetki so na voljo le v tem zavihku in se ob ponovnem nalaganju ponastavijo. Nakupi so simulirani.",
     "filterLabel": "Filtrirajte meditacije",
     "filter": {
       "all": "Vse meditacije",
@@ -132,15 +132,42 @@
     "empty": "V katalogu še ni aktivnih meditacij.",
     "paidStatus": "Plačljiva",
     "actions": {
-      "preview": "Predogled (demo)",
-      "download": "Prenesi (demo)",
-      "purchase": "Kupi (demo)"
+      "purchase": "Kupi meditacijo (demo)"
     },
     "feedback": {
-      "preview": "Zvočni predogledi so načrtovani za poznejšo fazo.",
-      "download": "Prenos bo na voljo, ko bodo dodani posnetki.",
       "purchase": "Nakup je simuliran. Plačilo ni bilo izvedeno."
     }
+  },
+  "MeditationAudio": {
+    "heading": "Avdio posnetki meditacije",
+    "localNotice": "Uporabite le izmišljene ali nezaupne posnetke MP3 do 100 MB. Datoteke ostanejo v tem zavihku in se ob ponovnem nalaganju ponastavijo.",
+    "fullAudio": "Celoten avdio posnetek",
+    "previewAudio": "Predogled meditacije",
+    "fullHint": "Pri brezplačnih meditacijah je celoten posnetek na voljo za poslušanje in prenos.",
+    "previewHint": "Neobvezno. Pri plačljivih meditacijah lahko obiskovalci poslušajo samo ta ločeni posnetek.",
+    "upload": "Naloži MP3",
+    "replace": "Zamenjaj posnetek",
+    "remove": "Odstrani posnetek",
+    "discard": "Zavrzi izbrano datoteko",
+    "listenFile": "Poslušaj posnetek",
+    "listenFull": "Poslušaj meditacijo",
+    "listenPreview": "Poslušaj vzorec",
+    "download": "Prenesi MP3",
+    "detectedDuration": "Trajanje {time}",
+    "checking": "Preverjanje posnetka MP3…",
+    "noFile": "Posnetek ni izbran.",
+    "audioFormat": "Izberite zvočno datoteko v obliki MP3.",
+    "audioSize": "Izberite datoteko MP3, ki ni večja od 100 MB.",
+    "audioRead": "Posnetka MP3 ni bilo mogoče prebrati. Izberite datoteko MP3, ki jo je mogoče predvajati.",
+    "missingFull": "Celoten posnetek bo na voljo, ko bo v administraciji dodana datoteka MP3.",
+    "missingPreview": "Ločen avdio predogled trenutno ni na voljo.",
+    "pause": "Začasno ustavi",
+    "seek": "Položaj predvajanja",
+    "volume": "Glasnost",
+    "currentTime": "Trenutni čas",
+    "totalTime": "Skupno trajanje",
+    "loading": "Nalaganje posnetka…",
+    "playbackError": "Posnetka ni bilo mogoče predvajati. Poskusite znova ali izberite drug posnetek."
   },
   "Gallery": {
     "eyebrow": "Galerija",

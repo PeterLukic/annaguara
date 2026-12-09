@@ -68,13 +68,15 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   and `/en/admin/meditations` for creation, editing, confirmed deletion, activation, ordering,
   pricing, and local cover previews. Validate the bilingual fields and reuse the shared catalog
   state across public and administration routes in the same locale. A full reload restores the examples.
-- [ ] **Meditation Phase 3 — Audio and free downloads.** Add validated uploads, private
-  media storage, accessible playback, and controlled download links. Keep storage URLs out of
-  the public catalog and publish only audio the owner has approved for the intended use. Protect
-  live editing and review the catalog with the owner's final titles, descriptions, and photographs.
+- [x] **Meditation Phase 3 — Local MP3 playback and free downloads.** Validate separate full
+  recordings and previews up to 100 MB. Keep files in the locale's demo state and use temporary
+  object URLs for playback and free downloads. Public paid cards use only their separate preview.
+  A full reload clears attachments. Use fictional or non-confidential audio for prototype testing.
 - [ ] **Meditation Phase 4 — Paid access.** Add verified checkout, purchase records,
-  and access checks for paid audio. Confirm refund handling and test the purchase and playback
-  flows before enabling live sales.
+  and access checks for paid audio. Client-side demo state is accessible to the browser. Genuine
+  paid audio protection requires private server-side storage and verified purchases, with access
+  granted by the server. Protect live editing, review the owner's final media, and test refund,
+  purchase, and playback flows before enabling live sales.
 
 ## Phase 3 — Supabase database schema, authentication, and security policies (deferred)
 

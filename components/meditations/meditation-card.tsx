@@ -1,25 +1,24 @@
 "use client";
 
-import {Clock3, Download, Headphones, ShoppingBag} from "lucide-react";
+import {Clock3, Download, Play, ShoppingBag} from "lucide-react";
 import Image from "next/image";
 import {useFormatter, useTranslations} from "next-intl";
 import {useState} from "react";
 
+import {MeditationAudioPlayer} from "@/components/meditations/meditation-audio-player";
 import {buttonStyles} from "@/components/ui/button-styles";
 import type {PublicMeditation} from "@/lib/meditations";
 
-const actionIcons = {preview: Headphones, download: Download, purchase: ShoppingBag};
-type Action = keyof typeof actionIcons;
-
 export function MeditationCard({meditation}: {meditation: PublicMeditation}) {
   const t = useTranslations("Meditations");
+  const audioText = useTranslations("MeditationAudio");
   const demo = useTranslations("Demo");
   const common = useTranslations("Common");
   const format = useFormatter();
-  const [action, setAction] = useState<Action>();
+  const [showPurchase, setShowPurchase] = useState(false);
   const isFree = meditation.priceCents === 0;
   const price = isFree ? common("free") : format.number(meditation.priceCents / 100, {style: "currency", currency: "EUR"});
-  const actions: Action[] = ["preview", isFree ? "download" : "purchase"];
+  const listenLabel = audioText(isFree ? "listenFull" : "listenPreview");
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-[#493426]/10 bg-[#fffcf7] shadow-[0_16px_50px_rgba(73,52,38,0.08)]">
@@ -52,25 +51,28 @@ export function MeditationCard({meditation}: {meditation: PublicMeditation}) {
             </span>
           </div>
         </div>
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          {actions.map((option) => {
-            const Icon = actionIcons[option];
-            const label = t(`actions.${option}`);
-            return (
-              <button
-                aria-label={`${label} — ${meditation.title}`}
-                className={`${buttonStyles(option === "purchase" ? "primary" : "secondary")} flex-1 gap-2 text-center`}
-                key={option}
-                onClick={() => setAction(option)}
-                type="button"
-              >
-                <Icon aria-hidden="true" className="shrink-0" size={16} />{label}
+        <div className="mt-5 space-y-3">
+          {meditation.recording ? (
+            <MeditationAudioPlayer allowDownload={isFree} listenLabel={listenLabel} recording={meditation.recording} title={meditation.title} />
+          ) : (
+            <div className="space-y-3 rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] p-3.5 sm:p-4">
+              <p className="text-sm leading-6 text-[#68584d]">{audioText(isFree ? "missingFull" : "missingPreview")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button className={`${buttonStyles("secondary")} gap-2`} disabled type="button"><Play aria-hidden="true" className="shrink-0" size={16} />{listenLabel}</button>
+                {isFree && <button className={`${buttonStyles("secondary")} gap-2`} disabled type="button"><Download aria-hidden="true" className="shrink-0" size={16} />{audioText("download")}</button>}
+              </div>
+            </div>
+          )}
+          {!isFree && (
+            <>
+              <button aria-label={`${t("actions.purchase")} — ${meditation.title}`} className={`${buttonStyles()} gap-2`} onClick={() => setShowPurchase(true)} type="button">
+                <ShoppingBag aria-hidden="true" className="shrink-0" size={16} />{t("actions.purchase")}
               </button>
-            );
-          })}
-        </div>
-        <div role="status">
-          {action && <p className="mt-3 rounded-xl bg-[#f7ebd8] px-3 py-2 text-sm leading-6 text-[#493426]">{t(`feedback.${action}`)}</p>}
+              <div role="status">
+                {showPurchase && <p className="rounded-xl bg-[#f7ebd8] px-3 py-2 text-sm leading-6 text-[#493426]">{t("feedback.purchase")}</p>}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </article>

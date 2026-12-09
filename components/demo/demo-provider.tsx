@@ -94,6 +94,7 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
       ...draft,
       id: id ?? `demo-meditation-${++meditationSequence.current}`,
       cover: draft.cover ?? existing?.cover ?? defaultMeditationCover,
+      audio: draft.audio ?? existing?.audio,
     };
     for (const field of meditationTextFields) {
       item[field] = {sl: draft[field].sl.trim(), en: draft[field].en.trim()};

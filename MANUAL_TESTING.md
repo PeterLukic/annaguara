@@ -23,7 +23,7 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Open `/sl/meditations` and `/en/meditations` from the desktop navigation, mobile menu, and footer. Switch languages on the catalog page and check the active navigation item in both languages.
 - [ ] Verify the four cards show the localized title, cover, description, category, duration, and price. Check Morning Peace (15 min) and Evening Relaxation (20 min) show **Free** or **Brezplačno**. Check Inner Harmony (30 min) shows EUR 9.90 and Deep Relaxation (45 min) shows EUR 14.90 in the locale's currency format.
 - [ ] Switch between All, Free, and Paid. Check the counts are four, two, and two, and that each filter keeps the original display order. Use Tab and the arrow keys to try the filters with a keyboard.
-- [ ] Try Preview on each card, Download on each free card, and Purchase on each paid card. Check that the labels and feedback identify the actions as demonstration placeholders, with no audio, file download, or checkout.
+- [ ] Before attaching audio, verify that free cards explain why listening and downloading are unavailable and paid cards explain why a preview is unavailable. Try Buy meditation on a paid card and check the demo message without opening checkout.
 - [ ] Check the catalog at desktop, tablet, and phone widths. Verify the covers, action buttons, price labels, navigation, and keyboard focus remain readable and within the layout.
 
 ## Meditation administration
@@ -35,6 +35,18 @@ and open the computer’s local network address on port 3000. Use only a network
 - [ ] Follow **View public catalog** in the same tab and language. Verify the new entry appears under All and Free. Edit the title, description, category, duration, cover, and price to a positive amount. Check that the original entry updates without creating a duplicate and moves from Free to Paid with the purchase placeholder.
 - [ ] Move a meditation using the arrow controls and set its position in the editor. Verify that All, Free, and Paid respect the relative positions. Deactivate the entry and confirm it is hidden publicly, then reactivate it. Deactivate every entry and check the public empty state.
 - [ ] Start deleting a meditation, cancel, then confirm the deletion. Check that the entry is gone in both views and that the remaining positions are consecutive. Reload the page and verify that the four original entries return and that preview covers reset.
+
+## Meditation audio
+
+Use only fictional or non-confidential recordings you have permission to use. The browser holds all selected files in memory, including paid full recordings. Production paid access requires private server-side storage and verified purchases.
+
+- [ ] In Administration → Meditations, attach a valid MP3 under 100 MB. Verify the filename, size, and detected duration. Listen in the editor and confirm that playback starts only after pressing Play.
+- [ ] Try a non-MP3 file, a non-audio file renamed `.mp3`, and an MP3 larger than 100 MB. Verify the localized inline error, that saving is blocked, and that discarding the rejected file keeps the previous recording.
+- [ ] Play and pause a recording, seek to a new position, and adjust volume. Check loading and time displays. Start a second recording and verify that the first pauses. Try Tab and the arrow keys on player controls and check the layout on a phone.
+- [ ] Replace a recording while it is playing, then remove it. Verify the previous audio stops and that Save updates the public card. Repeat a replacement and cancel editing to check that the original saved recording returns. Delete an entry with audio and verify that its public card disappears.
+- [ ] Attach a full recording to a free meditation, save, and follow **View public catalog** in the same tab and language. Verify that **Listen to meditation** plays the entire recording and **Download MP3** saves it using the original filename.
+- [ ] Attach only a full recording to a paid meditation. Verify that the public card reports a missing preview and offers neither full playback nor download. Attach a different preview MP3 and check that **Listen to preview** plays that file only. Verify **Buy meditation** still shows the demo message.
+- [ ] Repeat key checks in Slovenian and English. Navigate between the editor and catalog in the same locale to check that saved files remain available. Reload the page and confirm that the original catalog returns with no attached audio.
 
 ## Booking preview
 

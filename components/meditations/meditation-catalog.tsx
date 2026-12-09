@@ -18,9 +18,10 @@ export function MeditationCatalog() {
   const active = meditations.filter((item) => item.active);
   const visible: PublicMeditation[] = active
     .filter((item) => filter === "all" || (filter === "free" ? item.priceCents === 0 : item.priceCents > 0))
-    .map(({id, title, description, category, cover, durationMinutes, priceCents}) => ({
+    .map(({id, title, description, category, cover, durationMinutes, priceCents, audio}) => ({
       id, title: title[language], description: description[language], category: category[language],
       cover: {src: cover.src, alt: cover.alt[language]}, durationMinutes, priceCents,
+      recording: priceCents === 0 ? audio?.full : audio?.preview,
     }));
 
   return (
