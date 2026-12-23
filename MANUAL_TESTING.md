@@ -75,6 +75,26 @@ Use only fictional or non-confidential recordings you have permission to use. Th
 - [ ] Rapidly press the final confirmation action or return to the same service after completion. Verify the same slot cannot be booked twice and the confirmation clearly identifies the preview.
 - [ ] Use Start again and verify the selection and contact details are cleared. Confirm that no reservation email is sent; production email notifications remain deferred.
 
+## Booking phone input
+
+- [ ] Open the customer Details step in Slovenian and English. Verify the default country is Slovenia (Slovenija), the Slovenian flag and `+386` are visible, and the number is empty. On a phone, tap the number field and check the telephone keyboard.
+- [ ] Open the country selector. Search for Slovenia/Slovenija, Germany/Nemčija and `+44` or `44`. Verify localized country names, flags and calling codes. Search for an unmatched term and check the localized empty state. Use Tab, arrow keys, Home/End, Enter and Escape to select or close it. Check the picker on narrow mobile screens and verify the email and phone fields are aligned on desktop.
+- [ ] With Slovenia selected, enter the example number `031 234 567`, then try `31 234 567`. Continue to Review and verify both formats produce `+386 31 234 567`. The national trunk prefix must be handled correctly.
+- [ ] Select the United Kingdom and enter the fictional example `020 7946 0958`. Verify automatic formatting and the international review value `+44 20 7946 0958`. Use Back to verify country and number are preserved.
+- [ ] With Slovenia selected, paste `+44 20 7946 0958` into the phone field. The United Kingdom flag and calling code should be selected, and the number should be formatted without a duplicate calling code. Also try typing a complete international number, pasting a Slovenian number, and an international dialing prefix such as `0044` from Slovenia. Verify the review always shows a single international calling code.
+- [ ] Before the first submission, type a partial number; no validation error should appear. Submit with the number missing, then with too few digits or an invalid numbering-plan pattern. Verify the exact localized required and invalid-number messages below the field, the invalid border, and the general validation summary. Correct the number and verify the phone error clears.
+- [ ] Submit with multiple missing fields. Focus should go to the first invalid field (name, email, phone, then consent). Correct the preceding fields and submit again to verify focus moves to the phone field when it is the first invalid one.
+- [ ] Select a different country, then use **Use sample data**. Verify the form returns to Slovenia and fills the library's valid demo number `+386 31 234 567`. Tick consent and continue. Repeat with a free service, then use Back from Review and verify the selected country and number are retained.
+- [ ] Complete a demo reservation and choose Start again. The next Details step should have Slovenia selected and an empty number. Verify the Contact page retains its original phone input and preview behavior.
+
+## Timezone display
+
+- [ ] Create two future, non-overlapping 60-minute appointments at 09:00, one in winter and one in summer. Verify the time ranges are `09:00 – 10:00 (CET)` and `09:00 – 10:00 (CEST)` in both languages.
+- [ ] Check the public booking time choices, summary, review and confirmation, plus Administration → Overview, Calendar, Appointments and Reservation details. Verify each time is labeled using its actual appointment date, and English dates use day–month–year order (for example 25 December 2026).
+- [ ] Check Settings shows `CET / CEST` and that the appointment editor and validation messages use the abbreviations. Payment and reservation history timestamps should also show the timezone abbreviation for their own timestamp.
+- [ ] Create an appointment with a 120-minute duration beginning at 01:30 on a future spring clock-change date. Its range should show `01:30 (CET) – 04:30 (CEST)`. On a future autumn clock-change date, the equivalent range should show `01:30 (CEST) – 02:30 (CET)`. Preserve the existing rejection of nonexistent times and earlier-occurrence policy for repeated local start times.
+- [ ] Create an appointment that ends after midnight. Verify the end date is included and the elapsed duration is correct. If possible, change the device/browser timezone without changing the actual instant and check that all appointment dates, ranges, seasonal abbreviations and availability remain consistent.
+
 ## Free booking preview
 
 - [ ] In Administration → Services, save an active service with a price of `0` EUR. Verify that blank and negative prices are rejected. Add a future availability slot for it, then follow the site links in the same tab and language and check for **Brezplačno** or **Free** on the homepage and Services cards.
@@ -104,7 +124,7 @@ Use an otherwise empty future date for each example, in the same locale and tab.
 - [ ] Add 13:30–14:30 and 11:30–12:30. Both adjacent appointments are permitted. Save an existing appointment without changing its time; it does not conflict with itself.
 - [ ] Create 23:30–00:30 on one day and attempt 00:15 the following day. It conflicts. Try 00:30 the following day; the adjacent interval is accepted. Check the end date in the displayed time range.
 - [ ] Edit a service duration so its available appointment would overlap the next appointment. Saving is rejected with a localized conflict range, and the original duration remains. Shorten it or move the conflicting appointment, then save. Book an appointment and edit the service name, price and duration; the reservation and linked payment retain their original values and the occupied interval uses its original duration.
-- [ ] Try adding yesterday's date, a past time today, or moving an available appointment into the past. All are rejected. Add a time several minutes in the future today; it is available. If convenient, change the browser/device timezone while retaining the same actual time and confirm that Ljubljana time governs validation.
+- [ ] Try adding yesterday's date, a past time today, or moving an available appointment into the past. All are rejected. Add a time several minutes in the future today; it is available. If convenient, change the browser/device timezone while retaining the same actual time and confirm that the Europe/Ljubljana business clock governs validation.
 - [ ] Open booking for an appointment starting in the next few minutes and reach Review before its start. Wait until it starts, then try to submit. It disappears from public options and available counters, the stale selection is rejected, and no new reservation or payment is created. If a valid booking is made before the start, verify it remains active until its end time, then moves to history.
 - [ ] On a Ljubljana spring daylight-saving transition date, try a nonexistent local time such as 02:30; it is rejected. On the autumn transition date, the repeated 02:30 time uses the earlier occurrence; the same local start time cannot be added twice.
 

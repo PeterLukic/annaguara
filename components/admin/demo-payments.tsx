@@ -8,7 +8,7 @@ import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
-import {displayDate} from "@/lib/demo/data";
+import {appointmentTimeLabel, businessTimestamp, displayDate} from "@/lib/demo/data";
 import {euros, paymentMethods, paymentMetrics, paymentStatuses, type DemoPayment, type PaymentStatus} from "@/lib/demo/payments";
 
 const statusColors: Record<PaymentStatus, string> = {
@@ -157,7 +157,6 @@ function PaymentDetails({payment, serviceName, closedReservation, onClose, onSta
   const [confirmRefund, setConfirmRefund] = useState(false);
   const [feedback, setFeedback] = useState<"statusUpdated" | "refundDone" | "statusNotUpdated">();
   const refundable = payment.receivedCents - payment.refundedCents;
-  const historyDate = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "short"});
 
   useEffect(() => {
     const element = dialog.current;
@@ -184,7 +183,7 @@ function PaymentDetails({payment, serviceName, closedReservation, onClose, onSta
   const details = [
     {label: "customer", value: payment.customer ?? t("demoCustomer")},
     {label: "service", value: serviceName},
-    {label: "appointmentDate", value: `${displayDate(payment.date, locale)} · ${payment.time}`},
+    {label: "appointmentDate", value: `${displayDate(payment.date, locale)} · ${appointmentTimeLabel(payment)}`},
     {label: "method", value: t(payment.method)},
     {label: "total", value: euros(payment.priceCents, locale)},
     {label: "received", value: euros(payment.receivedCents, locale)},
@@ -208,7 +207,7 @@ function PaymentDetails({payment, serviceName, closedReservation, onClose, onSta
         <summary className="cursor-pointer font-semibold">{t("paymentHistory")}</summary>
         <ol className="mt-3 border-l-2 border-[#c9a96e]/45 pl-4">
           {payment.history.map((entry, index) => (
-            <li className="py-1" key={`${entry.changedAt}-${entry.status}-${index}`}><StatusBadge status={entry.status} /> <span className="ml-1 text-[#68584d]">{historyDate.format(new Date(entry.changedAt))}</span></li>
+            <li className="py-1" key={`${entry.changedAt}-${entry.status}-${index}`}><StatusBadge status={entry.status} /> <span className="ml-1 text-[#68584d]">{businessTimestamp(entry.changedAt, locale)}</span></li>
           ))}
         </ol>
       </details>

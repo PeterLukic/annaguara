@@ -6,9 +6,8 @@ import {useEffect, useId, useRef, useState} from "react";
 
 import {useDemo, type SlotDisposition} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
-import {appointmentRange, displayDate, type DemoReservation, type ReservationStatus} from "@/lib/demo/data";
+import {appointmentRange, businessTimestamp, displayDate, type DemoReservation, type ReservationStatus} from "@/lib/demo/data";
 import {euros, type DemoPayment} from "@/lib/demo/payments";
-import {BUSINESS_TIME_ZONE} from "@/lib/site";
 
 const colors: Record<ReservationStatus, string> = {
   pending: "bg-[#f7ebd8] text-[#6d491f]",
@@ -47,7 +46,6 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
   const demo = useTranslations("Demo");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
-  const dateFormat = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "short", timeZone: BUSINESS_TIME_ZONE});
   const details = [
     {label: t("service"), value: reservation.serviceName[language]},
     {label: t("reservationReference"), value: reservation.reference},
@@ -68,13 +66,13 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
       {showHistory && <div className="sm:col-span-2">
         <dt className="mb-2 text-[#68584d]">{t("statusHistory")}</dt>
         <dd><ol className="space-y-2 border-l-2 border-[#c9a96e]/45 pl-3">
-          {reservation.history.map((entry, index) => <li key={index}><ReservationStatusBadge status={entry.status} /> <span className="text-[#68584d]">{dateFormat.format(new Date(entry.changedAt))}</span></li>)}
+          {reservation.history.map((entry, index) => <li key={index}><ReservationStatusBadge status={entry.status} /> <span className="text-[#68584d]">{businessTimestamp(entry.changedAt, locale)}</span></li>)}
         </ol></dd>
       </div>}
       {showHistory && payment && <div className="sm:col-span-2">
         <dt className="mb-2 text-[#68584d]">{p("paymentHistory")}</dt>
         <dd><ol className="space-y-1 border-l-2 border-[#c9a96e]/45 pl-3">
-          {payment.history.map((entry, index) => <li key={index}>{p(entry.status)} · {dateFormat.format(new Date(entry.changedAt))}</li>)}
+          {payment.history.map((entry, index) => <li key={index}>{p(entry.status)} · {businessTimestamp(entry.changedAt, locale)}</li>)}
         </ol></dd>
       </div>}
     </dl>

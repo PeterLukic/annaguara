@@ -5,26 +5,38 @@ import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 import {z} from "zod";
 
+import {BookingPhoneInput} from "@/components/booking/booking-phone-input";
 import {PaymentOptions, PaymentSummary} from "@/components/booking/payment-preview";
 import {DemoCalendar} from "@/components/demo/calendar";
 import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
-import {addDays, availableDemoSlots, displayDate, type DemoReservation} from "@/lib/demo/data";
+import {addDays, appointmentRange, appointmentTimeLabel, availableDemoSlots, displayDate, type DemoReservation} from "@/lib/demo/data";
 import {euros, type PaymentMethod} from "@/lib/demo/payments";
 import type {DemoService} from "@/lib/demo/services";
+import {bookingDefaultCountry, bookingExamplePhone, bookingPhoneError, validBookingPhone} from "@/lib/validation/booking-phone";
 
 const stages = ["schedule", "details", "payment", "review"] as const;
 const freeStages = stages.filter((stage) => stage !== "payment");
 type Stage = (typeof stages)[number] | "complete";
-const emptyDetails = {name: "", email: "", phone: "", consent: false};
+const emptyDetails = {name: "", email: "", phone: "", phoneCountry: bookingDefaultCountry, consent: false};
 const detailsSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.email().max(254),
-  phone: z.string().trim().regex(/^[+0-9][0-9(). -]{5,24}$/),
   consent: z.literal(true),
 });
+
+function detailErrors(details: typeof emptyDetails) {
+  const parsed = detailsSchema.safeParse(details);
+  const fields = parsed.success ? [] : parsed.error.issues.map((issue) => String(issue.path[0]));
+  const phoneError = bookingPhoneError(details.phone, details.phoneCountry);
+  return [
+    ...["name", "email"].filter((field) => fields.includes(field)),
+    ...(phoneError ? [phoneError] : []),
+    ...fields.filter((field) => field === "consent"),
+  ];
+}
 
 export function BookingDemo({initialServiceId}: {initialServiceId?: string}) {
   const {services} = useDemo();
@@ -49,13 +61,16 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [details, setDetails] = useState(emptyDetails);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [validationAttempt, setValidationAttempt] = useState(0);
+  const [phoneReset, setPhoneReset] = useState(0);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [confirmation, setConfirmation] = useState<DemoReservation | null>(null);
   const [submissionError, setSubmissionError] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
-  const errorRef = useRef<HTMLDivElement>(null);
+  const detailsForm = useRef<HTMLFormElement>(null);
+  const errors = validationAttempt ? detailErrors(details) : [];
+  const phoneError = errors.find((error) => error === "phone" || error === "phoneRequired");
   const selectedService = services.find((item) => item.id === serviceId);
   const service = selectedService ?? initialService;
   const price = confirmation?.priceCents ?? service.priceCents;
@@ -64,6 +79,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const slots = availableDemoSlots(appointments, service.id);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
+  const chosenAppointment = confirmation ?? (date && time ? {date, time, duration: service.duration} : undefined);
   const slotAvailable = !!selectedService && slots.some((slot) => slot.date === date && slot.time === time);
   const paymentAvailable = method && settings.methods[method] && slotAvailable;
   const canConfirm = slotAvailable && (isFree || paymentAvailable);
@@ -82,22 +98,24 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   }, [stage]);
 
   useEffect(() => {
-    if (errors.length) errorRef.current?.focus();
-  }, [errors]);
+    if (validationAttempt) detailsForm.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [validationAttempt]);
 
   function navigate(next: Stage) {
     shouldFocus.current = true;
-    setErrors([]);
+    setValidationAttempt(0);
     setSubmissionError(false);
     setStage(next);
   }
 
   function validateDetails() {
-    const parsed = detailsSchema.safeParse(details);
-    if (!parsed.success) {
-      setErrors([...new Set(parsed.error.issues.map((issue) => String(issue.path[0])))]);
+    if (detailErrors(details).length) {
+      setValidationAttempt((attempt) => attempt + 1);
       return;
     }
+    const phone = validBookingPhone(details.phone, details.phoneCountry);
+    if (!phone) return;
+    setDetails((current) => ({...current, phone: phone.number}));
     navigate(isFree ? "review" : "payment");
   }
 
@@ -128,11 +146,13 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
       </div>
       <div className="border-t border-[#493426]/12 pt-4">
         <dt className="text-[#68584d]">{t("dateTime")}</dt>
-        <dd className="mt-1 flex items-center gap-2 font-semibold">
-          <CalendarDays aria-hidden="true" className="shrink-0" size={17} />
-          {chosenDate ? [chosenDate, time].filter(Boolean).join(" · ") : t("notSelected")}
+        <dd className="mt-1 flex items-start gap-2 font-semibold">
+          <CalendarDays aria-hidden="true" className="mt-0.5 shrink-0" size={17} />
+          <span>
+            {chosenDate || t("notSelected")}
+            {chosenAppointment && <span className="block tabular-nums">{appointmentRange(chosenAppointment, locale)}</span>}
+          </span>
         </dd>
-        <dd className="mt-1 text-[#68584d]">{demo("timezone")}</dd>
       </div>
     </dl>
   );
@@ -199,7 +219,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                         {slots.filter((slot) => slot.date === date).map((slot) => (
                           <label className="cursor-pointer" key={slot.slotId}>
                             <input checked={time === slot.time} className="peer sr-only" name="demo-time" onChange={() => setTime(slot.time)} type="radio" value={slot.time} />
-                            <span className="block rounded-xl border border-[#493426]/20 bg-white px-3 py-2.5 text-center text-sm font-semibold hover:bg-[#f3e5d2] peer-checked:bg-[#493426] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">{slot.time}</span>
+                            <span className="block rounded-xl border border-[#493426]/20 bg-white px-2 py-2.5 text-center text-sm font-semibold hover:bg-[#f3e5d2] peer-checked:bg-[#493426] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">{appointmentTimeLabel(slot)}</span>
                           </label>
                         ))}
                       </div>
@@ -214,34 +234,46 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
         )}
 
         {stage === "details" && (
-          <form className="space-y-5" noValidate onSubmit={(event) => {
+          <form className="space-y-5" noValidate ref={detailsForm} onSubmit={(event) => {
             event.preventDefault();
             validateDetails();
           }}>
             <button className={buttonStyles("secondary")} onClick={() => {
-              setDetails({name: t("sampleName"), email: "anna@example.com", phone: "+386 00 000 000", consent: false});
-              setErrors([]);
+              setDetails({...emptyDetails, name: t("sampleName"), email: "anna@example.com", phone: bookingExamplePhone});
+              setPhoneReset((current) => current + 1);
+              setValidationAttempt(0);
             }} type="button">{t("sample")}</button>
             {errors.length > 0 && (
-              <div className="rounded-xl bg-[#f8e6df] p-4 text-sm leading-6 text-[#842f22]" ref={errorRef} role="alert" tabIndex={-1}>
+              <div className="rounded-xl bg-[#f8e6df] p-4 text-sm leading-6 text-[#842f22]" role="alert">
                 <p className="font-semibold">{t("validation")}</p>
                 <ul className="list-disc pl-5">
                   {errors.map((error) => <li key={error}>{t(`error_${error}`)}</li>)}
                 </ul>
               </div>
             )}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(["name", "email", "phone"] as const).map((field) => (
-                <label className={field === "name" ? "block sm:col-span-2" : "block"} key={field}>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              {(["name", "email"] as const).map((field) => (
+                <label className={field === "name" ? "block min-w-0 sm:col-span-2" : "block min-w-0"} key={field}>
                   <span className="field-label">{t(field)}</span>
-                  <input aria-invalid={errors.includes(field)} autoComplete="off" className="field-input" maxLength={field === "phone" ? 25 : field === "name" ? 100 : 254} onChange={(event) => setDetails({...details, [field]: event.target.value})} spellCheck={false} type={field === "phone" ? "tel" : field === "email" ? "email" : "text"} value={details[field]} />
+                  <input aria-describedby={errors.includes(field) ? `booking-${field}-error` : undefined} aria-invalid={errors.includes(field)} autoComplete="off" className="field-input min-w-0" maxLength={field === "name" ? 100 : 254} onChange={(event) => setDetails((current) => ({...current, [field]: event.target.value}))} required spellCheck={false} type={field === "email" ? "email" : "text"} value={details[field]} />
+                  {errors.includes(field) && <span className="field-error block" id={`booking-${field}-error`}>{t(`error_${field}`)}</span>}
                 </label>
               ))}
+              <BookingPhoneInput
+                country={details.phoneCountry}
+                error={phoneError ? t(`error_${phoneError}`) : undefined}
+                id="booking-phone"
+                key={phoneReset}
+                onChange={(phone) => setDetails((current) => ({...current, phone}))}
+                onCountryChange={(phoneCountry) => setDetails((current) => ({...current, phoneCountry}))}
+                value={details.phone}
+              />
             </div>
             <label className="flex items-start gap-3 text-sm leading-6">
-              <input aria-invalid={errors.includes("consent")} checked={details.consent} className="mt-1 size-4 shrink-0 accent-[#493426]" onChange={(event) => setDetails({...details, consent: event.target.checked})} type="checkbox" />
+              <input aria-describedby={errors.includes("consent") ? "booking-consent-error" : undefined} aria-invalid={errors.includes("consent")} checked={details.consent} className="mt-1 size-4 shrink-0 accent-[#493426] aria-invalid:ring-2 aria-invalid:ring-[#9c3d2c]" onChange={(event) => setDetails((current) => ({...current, consent: event.target.checked}))} required type="checkbox" />
               {t("consent")}
             </label>
+            {errors.includes("consent") && <p className="field-error" id="booking-consent-error">{t("error_consent")}</p>}
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("schedule")} type="button">{t("back")}</button>
               <button className={buttonStyles()} type="submit">{t("continue")}</button>
@@ -263,7 +295,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
           <>
             <div className="rounded-2xl bg-[#fff8ee] px-5 pb-5 pt-1">{summary}</div>
             <dl className="my-5 grid gap-4 break-words text-sm sm:grid-cols-2">
-              {(["name", "email", "phone"] as const).map((field) => <div key={field}><dt className="text-[#68584d]">{t(field)}</dt><dd className="mt-1 font-semibold">{details[field]}</dd></div>)}
+              {(["name", "email", "phone"] as const).map((field) => <div key={field}><dt className="text-[#68584d]">{t(field)}</dt><dd className="mt-1 font-semibold">{field === "phone" ? validBookingPhone(details.phone, details.phoneCountry)?.formatInternational() ?? details.phone : details[field]}</dd></div>)}
             </dl>
             {priceSummary}
             {!isFree && (

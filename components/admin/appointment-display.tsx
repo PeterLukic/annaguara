@@ -26,8 +26,9 @@ export function AppointmentSummary({appointment, showDate = true}: {appointment:
       <div className="min-w-0">
         <p className="font-semibold break-words">{appointment.serviceName[locale === "sl" ? "sl" : "en"]}</p>
         {inactive && <p className="mt-1 text-xs font-medium text-[#68584d]">{serviceText("inactive")}</p>}
+        {showDate && <p className="mt-1 text-sm text-[#68584d]">{displayDate(appointment.date, locale)}</p>}
         <p className="mt-1 text-sm tabular-nums text-[#68584d]">
-          {showDate && <>{displayDate(appointment.date, locale)} · </>}{appointmentRange(appointment, locale)} · {demo("minutes", {count: appointment.duration})}
+          {appointmentRange(appointment, locale)} · {demo("minutes", {count: appointment.duration})}
         </p>
       </div>
       <AppointmentBadge status={appointment.status} />

@@ -39,7 +39,7 @@ export function DemoCalendar({today, date, onSelect, availableDates, dayStatuses
   const monthLabel = new Intl.DateTimeFormat(locale, {month: "long", year: "numeric", timeZone: "UTC"}).format(start);
   const weekday = new Intl.DateTimeFormat(locale, {weekday: "short", timeZone: "UTC"});
   const fullWeekday = new Intl.DateTimeFormat(locale, {weekday: "long", timeZone: "UTC"});
-  const fullDate = new Intl.DateTimeFormat(locale, {dateStyle: "full", timeZone: "UTC"});
+  const fullDate = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {dateStyle: "full", timeZone: "UTC"});
   const navClass = "grid size-10 shrink-0 place-items-center rounded-full border border-[#493426]/18 bg-white text-[#493426] hover:bg-[#f3e5d2] disabled:opacity-35";
   const previousDisabled = Boolean(firstDate && firstDate.slice(0, 7) >= dayKey(start).slice(0, 7));
   const nextDisabled = Boolean(lastDate && lastDate.slice(0, 7) <= dayKey(start).slice(0, 7));

@@ -9,13 +9,14 @@ import {ReservationButtons, useReservationActions} from "@/components/admin/rese
 import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
-import {addDays, appointmentRange, appointmentStatuses, displayDate, type Appointment, type AppointmentStatus, type DemoSlot} from "@/lib/demo/data";
+import {addDays, appointmentRange, appointmentStart, appointmentStatuses, businessTimezoneAbbreviation, displayDate, type Appointment, type AppointmentStatus, type DemoSlot} from "@/lib/demo/data";
 
 type Filter = "all" | AppointmentStatus;
 
 export function DemoAvailability({initialDate}: {initialDate?: string}) {
   const {today, services, appointments, saveSlot, removeSlot} = useDemo();
   const t = useTranslations("AdminDemo");
+  const demo = useTranslations("Demo");
   const catalog = useTranslations("ServiceManagement");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
@@ -23,6 +24,7 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
   const [dateFilter, setDateFilter] = useState(initialDate ?? "");
   const emptyDraft = (): DemoSlot => ({id: "", date: dateFilter || addDays(today, 1), time: "09:00", serviceId: activeServices[0]?.id ?? ""});
   const [draft, setDraft] = useState(emptyDraft);
+  const draftTimezone = businessTimezoneAbbreviation(appointmentStart(draft)) ?? demo("timezone");
   const [filter, setFilter] = useState<Filter>("all");
   const serviceOptions = services.filter((service) => service.active || (draft.id && service.id === draft.serviceId));
   const serviceId = serviceOptions.some((service) => service.id === draft.serviceId) ? draft.serviceId : activeServices[0]?.id ?? "";
@@ -52,7 +54,7 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
         });
       } else {
         const keys = {invalid: "invalidSlot", past: "pastSlot", occupied: "occupiedSlot", notFound: "slotNotFound"} as const;
-        setFeedback({message: t(keys[result.reason]), error: true});
+        setFeedback({message: t(keys[result.reason], {timezone: draftTimezone}), error: true});
       }
       return;
     }
@@ -87,7 +89,7 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
             <input className="field-input min-w-0" min={today} onChange={(event) => setDraft({...draft, date: event.target.value})} required type="date" value={draft.date} />
           </label>
           <label className="block min-w-0">
-            <span className="field-label">{t("startTime")}</span>
+            <span className="field-label">{t("startTime")} ({draftTimezone})</span>
             <input className="field-input min-w-0" onChange={(event) => setDraft({...draft, time: event.target.value})} required type="time" value={draft.time} />
           </label>
           <label className="block min-w-0 sm:col-span-2 xl:col-span-1">

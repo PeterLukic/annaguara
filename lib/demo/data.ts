@@ -94,11 +94,45 @@ export function appointmentEnd(item: AppointmentTime) {
   return appointmentStart(item) + item.duration * 60000;
 }
 
+const businessOffset = new Intl.DateTimeFormat("en-GB", {
+  timeZone: BUSINESS_TIME_ZONE, timeZoneName: "longOffset",
+});
+
+export function businessTimezoneAbbreviation(instant: number) {
+  if (!Number.isFinite(instant)) return undefined;
+  const offset = businessOffset.formatToParts(instant).find((part) => part.type === "timeZoneName")?.value;
+  // The actual offset comes from the timezone database for this instant.
+  if (offset === "GMT+01:00") return "CET";
+  if (offset === "GMT+02:00") return "CEST";
+  return offset;
+}
+
+export function appointmentTimeLabel(item: Pick<AppointmentTime, "date" | "time">) {
+  const zone = businessTimezoneAbbreviation(appointmentStart(item));
+  return zone ? `${item.time} (${zone})` : item.time;
+}
+
 export function appointmentRange(item: AppointmentTime, locale: string) {
-  const end = localDateTime(appointmentEnd(item));
+  const startInstant = appointmentStart(item);
+  const endInstant = appointmentEnd(item);
+  if (!Number.isFinite(startInstant) || !Number.isFinite(endInstant)) return item.time;
+  const startZone = businessTimezoneAbbreviation(startInstant);
+  const endZone = businessTimezoneAbbreviation(endInstant);
+  const end = localDateTime(endInstant);
   const endDate = end.slice(0, 10);
   const endTime = end.slice(11);
-  return `${item.time}–${endDate === item.date ? endTime : `${displayDate(endDate, locale)} ${endTime}`}`;
+  const startLabel = startZone && startZone !== endZone ? `${item.time} (${startZone})` : item.time;
+  const endLabel = endDate === item.date ? endTime : `${displayDate(endDate, locale)} ${endTime}`;
+  return `${startLabel} – ${endLabel}${endZone ? ` (${endZone})` : ""}`;
+}
+
+export function businessTimestamp(value: string, locale: string) {
+  const instant = Date.parse(value);
+  const formatted = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: BUSINESS_TIME_ZONE, hourCycle: "h23",
+  }).format(instant);
+  const zone = businessTimezoneAbbreviation(instant);
+  return zone ? `${formatted} (${zone})` : formatted;
 }
 
 export function overlaps(a: AppointmentTime, b: AppointmentTime) {
@@ -182,7 +216,7 @@ export function addDays(key: string, days: number) {
 }
 
 export function displayDate(date: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, {dateStyle: "long", timeZone: "UTC"}).format(calendarDate(date));
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {dateStyle: "long", timeZone: "UTC"}).format(calendarDate(date));
 }
 
 export function demoSlotsFor(today: string, service: DemoService) {

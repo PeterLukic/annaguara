@@ -20,7 +20,7 @@ import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import type {DemoAdminSection} from "@/lib/demo/admin-sections";
 import {
-  addDays, appointmentRange, appointmentStart, displayDate, isActiveReservation, reservationStatuses,
+  addDays, appointmentRange, appointmentStart, appointmentTimeLabel, displayDate, isActiveReservation, reservationStatuses,
   type Appointment, type AppointmentStatus, type DemoReservation, type ReservationStatus,
 } from "@/lib/demo/data";
 import {euros} from "@/lib/demo/payments";
@@ -221,7 +221,7 @@ function Workshops() {
       {(["children", "growth"] as const).map((item, index) => (
         <li className="demo-panel" key={item}>
           <h2 className="font-serif text-2xl break-words">{(services.find((service) => service.id === item) ?? seedServices.find((service) => service.id === item))?.name[language]}</h2>
-          <p className="mt-2 leading-7 text-[#68584d]">{displayDate(addDays(today, 9 + index * 6), locale)} · {index ? "17:00" : "15:00"}</p>
+          <p className="mt-2 leading-7 text-[#68584d]">{displayDate(addDays(today, 9 + index * 6), locale)} · {appointmentTimeLabel({date: addDays(today, 9 + index * 6), time: index ? "17:00" : "15:00"})}</p>
           <p className="mt-1 text-sm font-semibold text-[#79523b]">{t("places", {count: index ? 8 : 6})}</p>
         </li>
       ))}
