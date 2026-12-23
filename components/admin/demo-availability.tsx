@@ -7,12 +7,12 @@ import {useRef, useState, type FormEvent} from "react";
 import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
-import {addDays, displayDate, type DemoSlot} from "@/lib/demo/data";
+import {addDays, blockingReservationForSlot, displayDate, type DemoSlot} from "@/lib/demo/data";
 
 const bySlotTime = (a: DemoSlot, b: DemoSlot) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
 
 export function DemoAvailability() {
-  const {today, services, slots, setSlots, nextSlotId} = useDemo();
+  const {today, services, slots, reservations, setSlots, nextSlotId} = useDemo();
   const t = useTranslations("AdminDemo");
   const catalog = useTranslations("ServiceManagement");
   const locale = useLocale();
@@ -39,6 +39,11 @@ export function DemoAvailability() {
       return;
     }
 
+    if (blockingReservationForSlot(reservations, draft)) {
+      setFeedback({key: "occupiedSlot", error: true});
+      return;
+    }
+
     const updated = {...draft, serviceId, id: draft.id || nextSlotId()};
     setSlots((current) => draft.id ? current.map((slot) => slot.id === draft.id ? updated : slot) : [...current, updated]);
     setFeedback({key: draft.id ? "slotUpdated" : "slotAdded"});
@@ -54,6 +59,11 @@ export function DemoAvailability() {
   }
 
   function remove(slot: DemoSlot) {
+    if (blockingReservationForSlot(reservations, slot)) {
+      setFeedback({key: "occupiedSlot", error: true});
+      setAskDelete(undefined);
+      return;
+    }
     setSlots((current) => current.filter((entry) => entry.id !== slot.id));
     if (draft.id === slot.id) setDraft(initialSlot);
     setAskDelete(undefined);
@@ -102,27 +112,31 @@ export function DemoAvailability() {
         </div>
         {slots.length === 0 && <p className="text-sm text-[#68584d]">{t("noSlots")}</p>}
         <ul className="divide-y divide-[#493426]/12">
-          {[...slots].sort(bySlotTime).map((slot) => (
-            <li className="py-3 first:pt-0 last:pb-0" key={slot.id}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-semibold">{displayDate(slot.date, locale)} · <span className="tabular-nums">{slot.time}</span></p>
-                  <p className="mt-0.5 break-words text-sm text-[#68584d]">{services.find((service) => service.id === slot.serviceId)?.name[language]}</p>
+          {[...slots].sort(bySlotTime).map((slot) => {
+            const reservation = blockingReservationForSlot(reservations, slot);
+            return (
+              <li className="py-3 first:pt-0 last:pb-0" key={slot.id}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">{displayDate(slot.date, locale)} · <span className="tabular-nums">{slot.time}</span></p>
+                    <p className="mt-0.5 break-words text-sm text-[#68584d]">{services.find((service) => service.id === slot.serviceId)?.name[language]}</p>
+                    {reservation && <p className="mt-1 text-sm font-semibold text-[#6d491f]">{t("occupiedByReservation", {status: t(reservation.status)})}</p>}
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    <button className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-[#f3e5d2] disabled:cursor-not-allowed disabled:opacity-45" disabled={Boolean(reservation)} onClick={() => edit(slot)} type="button"><Pencil aria-hidden="true" size={15} />{t("edit")}</button>
+                    <button aria-expanded={askDelete === slot.id} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#842f22] hover:bg-[#f8e6df] disabled:cursor-not-allowed disabled:opacity-45" disabled={Boolean(reservation)} onClick={() => setAskDelete(askDelete === slot.id ? undefined : slot.id)} type="button"><Trash2 aria-hidden="true" size={15} />{t("delete")}</button>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  <button className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-[#f3e5d2]" onClick={() => edit(slot)} type="button"><Pencil aria-hidden="true" size={15} />{t("edit")}</button>
-                  <button aria-expanded={askDelete === slot.id} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#842f22] hover:bg-[#f8e6df]" onClick={() => setAskDelete(askDelete === slot.id ? undefined : slot.id)} type="button"><Trash2 aria-hidden="true" size={15} />{t("delete")}</button>
-                </div>
-              </div>
-              {askDelete === slot.id && (
-                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl bg-[#f8e6df] px-3 py-2 text-sm">
-                  <p className="mr-auto">{t("deleteQuestion")}</p>
-                  <button className="min-h-11 rounded-lg px-2 font-semibold underline underline-offset-4" onClick={() => setAskDelete(undefined)} type="button">{t("keepSlot")}</button>
-                  <button className="min-h-11 rounded-lg bg-[#842f22] px-3 font-semibold text-white" onClick={() => remove(slot)} type="button">{t("confirmDelete")}</button>
-                </div>
-              )}
-            </li>
-          ))}
+                {askDelete === slot.id && (
+                  <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl bg-[#f8e6df] px-3 py-2 text-sm">
+                    <p className="mr-auto">{t("deleteQuestion")}</p>
+                    <button className="min-h-11 rounded-lg px-2 font-semibold underline underline-offset-4" onClick={() => setAskDelete(undefined)} type="button">{t("keepSlot")}</button>
+                    <button className="min-h-11 rounded-lg bg-[#842f22] px-3 font-semibold text-white" onClick={() => remove(slot)} type="button">{t("confirmDelete")}</button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

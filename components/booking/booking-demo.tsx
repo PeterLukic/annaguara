@@ -11,7 +11,7 @@ import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
-import {addDays, demoSlotsFor, displayDate, type DemoReservation} from "@/lib/demo/data";
+import {addDays, availableDemoSlots, displayDate, type DemoReservation} from "@/lib/demo/data";
 import {euros, type PaymentMethod} from "@/lib/demo/payments";
 import type {DemoService} from "@/lib/demo/services";
 
@@ -43,7 +43,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const demo = useTranslations("Demo");
   const paymentText = useTranslations("Payments");
   const locale = useLocale();
-  const {today, settings, addReservation} = useDemo();
+  const {today, settings, slots: adminSlots, reservations, addReservation} = useDemo();
   const [currentStage, setStage] = useState<Stage>("schedule");
   const [serviceId, setServiceId] = useState(initialService.id);
   const [date, setDate] = useState("");
@@ -52,6 +52,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const [errors, setErrors] = useState<string[]>([]);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [confirmation, setConfirmation] = useState<DemoReservation | null>(null);
+  const [submissionError, setSubmissionError] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -60,13 +61,19 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const price = confirmation?.priceCents ?? service.priceCents;
   const isFree = price === 0;
   const stage = isFree && currentStage === "payment" ? "review" : currentStage;
-  const slots = demoSlotsFor(today, service);
+  const slots = availableDemoSlots(adminSlots, reservations, today, service.id)
+    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
   const slotAvailable = !!selectedService && slots.some((slot) => slot.date === date && slot.time === time);
   const paymentAvailable = method && settings.methods[method] && slotAvailable;
   const canConfirm = slotAvailable && (isFree || paymentAvailable);
   const language = locale === "sl" ? "sl" : "en";
+  const lastDate = slots.at(-1)?.date ?? addDays(today, 45);
+  const completionTitle = confirmation?.status === "confirmed" ? "confirmedCompleteTitle" : "pendingCompleteTitle";
+  const completionHint = confirmation?.status === "confirmed"
+    ? "cardCompleteHint"
+    : isFree ? "freePendingHint" : "appointmentPendingHint";
 
   useEffect(() => {
     if (shouldFocus.current) {
@@ -82,6 +89,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   function navigate(next: Stage) {
     shouldFocus.current = true;
     setErrors([]);
+    setSubmissionError(false);
     setStage(next);
   }
 
@@ -97,7 +105,10 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   function completePreview() {
     if (!canConfirm || confirmation) return;
     const reservation = addReservation({serviceId: service.id, date, time}, isFree ? null : method);
-    if (!reservation) return;
+    if (!reservation) {
+      setSubmissionError(true);
+      return;
+    }
     setConfirmation(reservation);
     setDetails(emptyDetails);
     navigate("complete");
@@ -143,8 +154,8 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
           </ol>
         )}
         {stage === "complete" && <span className="mb-5 inline-grid size-14 place-items-center rounded-full bg-[#f3e5d2] text-[#493426]"><Check aria-hidden="true" size={27} /></span>}
-        <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{t(stage === "complete" && isFree ? "freeCompleteTitle" : `${stage}Title`)}</h2>
-        <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{t(stage === "complete" && isFree ? "freeCompleteHint" : `${stage}Hint`)}</p>
+        <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{t(stage === "complete" ? completionTitle : `${stage}Title`)}</h2>
+        <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{t(stage === "complete" ? completionHint : `${stage}Hint`)}</p>
 
         {stage === "schedule" && (
           <div className="space-y-6">
@@ -169,7 +180,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                 availableDates={availableDates}
                 date={date}
                 firstDate={today}
-                lastDate={addDays(today, 45)}
+                lastDate={lastDate}
                 onSelect={(nextDate) => {setDate(nextDate); setTime("");}}
                 today={today}
               />
@@ -249,6 +260,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
               {(["name", "email", "phone"] as const).map((field) => <div key={field}><dt className="text-[#68584d]">{t(field)}</dt><dd className="mt-1 font-semibold">{details[field]}</dd></div>)}
             </dl>
             {priceSummary}
+            {submissionError && <p className="mt-5 rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]" role="alert">{t("slotNoLongerAvailable")}</p>}
             {!isFree && (
               <details className="mt-5 rounded-xl border border-[#493426]/14 px-4 py-3 text-sm">
                 <summary className="cursor-pointer font-semibold">{paymentText("policy")}</summary>
@@ -268,6 +280,11 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
               <div className="rounded-2xl bg-[#fff8ee] p-5 pt-1">
                 {summary}
                 <p className="mt-4 text-sm">{paymentText("bookingReference")} <strong>{confirmation?.reference}</strong></p>
+                {confirmation && (
+                  <p className="mt-3 text-sm">
+                    {t("reservationStatus")} <span className={`inline-block rounded-full px-3 py-1 font-semibold ${confirmation.status === "confirmed" ? "bg-[#e6ebdf] text-[#395136]" : "bg-[#f7ebd8] text-[#6d491f]"}`}>{t(confirmation.status)}</span>
+                  </p>
+                )}
               </div>
               {priceSummary}
             </div>

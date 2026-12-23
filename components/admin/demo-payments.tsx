@@ -25,7 +25,7 @@ function StatusBadge({status}: {status: PaymentStatus}) {
 }
 
 export function DemoPayments() {
-  const {records, services, updateStatus} = useDemo();
+  const {records, reservations, services, updateStatus} = useDemo();
   const t = useTranslations("Payments");
   const locale = useLocale();
   const [method, setMethod] = useState("");
@@ -38,7 +38,7 @@ export function DemoPayments() {
     (!status || status === payment.status) &&
     (!date || date === payment.date)
   ));
-  const totals = paymentMetrics(records);
+  const totals = paymentMetrics(records, reservations);
   const metrics = [
     {label: "revenueMetric", value: euros(totals.revenue, locale), icon: Banknote},
     {label: "paidMetric", value: totals.paid, icon: CircleCheck},
@@ -149,14 +149,15 @@ export function DemoPayments() {
   );
 }
 
-function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: DemoPayment; serviceName: string; onClose: () => void; onStatus: (status: PaymentStatus) => void}) {
+function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: DemoPayment; serviceName: string; onClose: () => void; onStatus: (status: PaymentStatus) => boolean}) {
   const t = useTranslations("Payments");
   const locale = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState(payment.status);
   const [confirmRefund, setConfirmRefund] = useState(false);
-  const [feedback, setFeedback] = useState<"statusUpdated" | "refundDone">();
+  const [feedback, setFeedback] = useState<"statusUpdated" | "refundDone" | "statusNotUpdated">();
   const refundable = payment.receivedCents - payment.refundedCents;
+  const historyDate = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "short"});
 
   useEffect(() => {
     const element = dialog.current;
@@ -169,7 +170,12 @@ function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: Dem
   }
 
   function apply(next: PaymentStatus) {
-    onStatus(next);
+    if (!onStatus(next)) {
+      setStatus(payment.status);
+      setConfirmRefund(false);
+      setFeedback("statusNotUpdated");
+      return;
+    }
     setStatus(next);
     setConfirmRefund(false);
     setFeedback(next === "refunded" ? "refundDone" : "statusUpdated");
@@ -198,6 +204,14 @@ function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: Dem
         {details.map(({label, value}) => <div key={label}><dt className="text-sm text-[#68584d]">{t(label)}</dt><dd className="font-semibold">{value}</dd></div>)}
         <div><dt className="mb-1 text-sm text-[#68584d]">{t("status")}</dt><dd><StatusBadge status={payment.status} /></dd></div>
       </dl>
+      <details className="mb-5 rounded-xl border border-[#493426]/12 px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-semibold">{t("paymentHistory")}</summary>
+        <ol className="mt-3 border-l-2 border-[#c9a96e]/45 pl-4">
+          {payment.history.map((entry, index) => (
+            <li className="py-1" key={`${entry.changedAt}-${entry.status}-${index}`}><StatusBadge status={entry.status} /> <span className="ml-1 text-[#68584d]">{historyDate.format(new Date(entry.changedAt))}</span></li>
+          ))}
+        </ol>
+      </details>
       <div className="space-y-3 border-t border-[#493426]/12 pt-4">
         <label className="block">
           <span className="field-label">{t("updateStatus")}</span>
@@ -205,7 +219,7 @@ function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: Dem
             const choice = paymentStatuses.find((item) => item === event.target.value);
             if (choice) {setStatus(choice); setConfirmRefund(false); setFeedback(undefined);}
           }} value={status}>
-            {paymentStatuses.filter((item) => item !== "refunded" || payment.status === "refunded").map((item) => <option key={item} value={item}>{t(item)}</option>)}
+            {paymentStatuses.filter((item) => payment.status === "refunded" ? item === "refunded" : item !== "refunded").map((item) => <option key={item} value={item}>{t(item)}</option>)}
           </SelectField>
         </label>
         <div className="flex flex-wrap gap-2">

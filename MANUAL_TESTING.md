@@ -70,23 +70,31 @@ Use only fictional or non-confidential recordings you have permission to use. Th
 - [ ] Check that the payment summary contains only the total service price and selected payment method.
   Use Back to change the method and confirm the summary updates.
 - [ ] Choose payment at the appointment. Verify that the full service price is due at the visit.
-- [ ] Confirm the example. The confirmation clearly identifies the preview, and Start again clears the selection and contact details.
+- [ ] Confirm with card payment. Verify the simulated successful payment creates a **Confirmed** reservation and a **Paid** payment record. The selected time must disappear from booking availability immediately.
+- [ ] Confirm with payment at the appointment. Verify the result says **Pending**, not confirmed, and creates a separate **Unpaid** payment record. The pending reservation must still remove the selected time from booking availability.
+- [ ] Rapidly press the final confirmation action or return to the same service after completion. Verify the same slot cannot be booked twice and the confirmation clearly identifies the preview.
+- [ ] Use Start again and verify the selection and contact details are cleared. Confirm that no reservation email is sent; production email notifications remain deferred.
 
 ## Free booking preview
 
-- [ ] In Administration → Services, save an active service with a price of `0` EUR. Verify that blank and negative prices are rejected. Follow the site links in the same tab and language and check for **Brezplačno** or **Free** on the homepage and Services cards.
+- [ ] In Administration → Services, save an active service with a price of `0` EUR. Verify that blank and negative prices are rejected. Add a future availability slot for it, then follow the site links in the same tab and language and check for **Brezplačno** or **Free** on the homepage and Services cards.
 - [ ] Open the free service from its card and complete the example details. Confirm that there is no payment step in the progress list and that Continue opens Review. Use Back from Review to return to Details. Verify that Review and confirmation show the free label and explain that no payment is required.
-- [ ] Find the confirmation reference in Administration → Overview and Reservations. Check that the reservation is confirmed and marked **Brezplačno** or **Free**. In Payments, verify that the reference is absent and that the unpaid and pending counts did not change.
+- [ ] Find the reference in Administration → Overview and Reservations. Check that the reservation is **Pending** and marked **Brezplačno** or **Free**. Confirm it from the dashboard or Reservations and verify the payment ledger is unchanged because free reservations create no payment record.
 - [ ] Disable both payment methods and confirm another free booking in the same tab. Check that a priced service still stops at payment selection until a method is enabled. Change a free service to a positive price and verify that a new booking requires a payment method while the earlier reservation still shows **Free** or **Brezplačno**.
 - [ ] Repeat in both languages and check the three-step layout on a phone. Refresh to reset the demo reservations and service prices.
 
 ## Administration preview
 
-- [ ] Open each admin section in both languages. Filter the example reservations by status.
+- [ ] Open each admin section in both languages. Filter Reservations by Pending, Confirmed, Rejected, and Cancelled. Check the amber, green, red, and gray indicators and open the status history.
+- [ ] Confirm a pending reservation from Reservations and from the dashboard quick action. Verify the pending count, current status, available-slot count, calendar, and action buttons update immediately. Confirming an unpaid reservation must not mark its payment Paid.
+- [ ] Start rejecting a pending reservation and cancel the dialog. Repeat and confirm rejection. Verify the reservation remains in history, repeated actions are unavailable, and its future source slot becomes bookable again.
+- [ ] Start cancelling a confirmed unpaid reservation and cancel the dialog. Repeat and confirm cancellation. Verify its payment status stays separate and the unpaid record no longer contributes to the outstanding total.
+- [ ] Create a card booking, then cancel its confirmed reservation. Verify the dialog clearly states the simulated full refund amount. After confirmation, check the reservation is Cancelled, the payment is Refunded, and payment history contains the original payment and one refund. Verify a second refund is unavailable.
 - [ ] Add a future slot, then try the same date and time again. The second attempt should show the duplicate message.
-- [ ] Edit the new slot. Open Calendar and select its date. The edited time should appear in that view.
+- [ ] Edit the new slot. Open Calendar and select its date. The edited time should appear as available. Pending and confirmed appointments must appear separately with their current status and must not also appear as available.
 - [ ] Return to Available slots and delete it. Try Keep slot first, then confirm the deletion.
-- [ ] Refresh to restore the initial examples. Public booking and admin availability use separate example schedules.
+- [ ] Cancel or reject a reservation, then delete its released source slot. Verify the slot does not reappear after later status or payment actions. Verify expired slots are never offered for booking.
+- [ ] Refresh to restore the initial examples. Public booking, dashboard, admin availability, and calendar must use the same in-memory schedule.
 
 ## Service management
 
@@ -109,7 +117,8 @@ Use only fictional or non-confidential recordings you have permission to use. Th
 - [ ] Verify the method filter offers only card and payment at the appointment. Change a pending
   card example to Paid in its details dialog and check the totals. Check that the status filter
   includes Pending, Paid, Unpaid, Refunded, and Cancelled, with no partial-payment status.
-- [ ] On a paid example, open the refund confirmation. Cancel once, then simulate the refund. Check the Refunded status and that the refund amount equals the example amount received.
+- [ ] On a paid example, open the refund confirmation. Cancel once, then simulate the refund. Check the Refunded status, confirm the refund amount equals the example amount received, and open the payment/refund history. Verify the refunded payment is terminal and a duplicate refund or reopen action is unavailable.
+- [ ] For an unpaid reservation, note the outstanding count, then reject or cancel the reservation. Verify the payment record and its independent Unpaid status remain in history while the outstanding count decreases.
 - [ ] In Settings, disable each method separately and check the effect using **Open booking preview**
   in the same tab and language. Confirm that settings has only the two method toggles.
 - [ ] Enter sample cancellation and refund policy text in both languages and verify that it appears

@@ -2,7 +2,10 @@
 
 import {createContext, useContext, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from "react";
 
-import {demoSlotsFor, initialAdminSlots, seedDemoReservations, type DemoReservation, type DemoSlot, type ReservationSelection} from "@/lib/demo/data";
+import {
+  blockingReservationForSlot, initialAdminSlots, reservationBlocksSlot, seedDemoReservations,
+  type DemoReservation, type DemoSlot, type ReservationSelection, type ReservationStatus,
+} from "@/lib/demo/data";
 import {meditationCheckoutSchema, type MeditationSale} from "@/lib/demo/meditation-sales";
 import {meditationTextFields, validateMeditationDraft} from "@/lib/demo/meditation-validation";
 import {defaultMeditationCover, demoMeditations} from "@/lib/demo/meditations";
@@ -13,6 +16,10 @@ import {
 import {defaultServiceImage, serviceTextFields, validateServiceDraft} from "@/lib/demo/service-validation";
 import {placeService, seedServices, type DemoService, type ServiceDraft} from "@/lib/demo/services";
 import type {Meditation, MeditationDraft} from "@/lib/meditations";
+
+export type ReservationActionResult =
+  | {ok: true; status: ReservationStatus; refunded: boolean}
+  | {ok: false; reason: "notFound" | "invalidTransition"};
 
 const DemoContext = createContext<{
   today: string;
@@ -35,7 +42,8 @@ const DemoContext = createContext<{
   reservations: DemoReservation[];
   records: DemoPayment[];
   addReservation: (selection: ReservationSelection, method: PaymentMethod | null) => DemoReservation | null;
-  updateStatus: (reference: string, status: PaymentStatus) => void;
+  updateReservationStatus: (reference: string, status: ReservationStatus) => ReservationActionResult;
+  updateStatus: (reference: string, status: PaymentStatus) => boolean;
 } | null>(null);
 
 function assignMeditationPositions(items: Meditation[]) {
@@ -53,14 +61,21 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
   const meditationSequence = useRef(0);
   const meditationSaleSequence = useRef(0);
   const [settings, setSettings] = useState(initialPaymentSettings);
-  const [{reservations, records}, setBookings] = useState(() => ({
+  const [bookings, setBookings] = useState(() => ({
     reservations: seedDemoReservations(today), records: seedDemoPayments(today),
   }));
+  const bookingsRef = useRef(bookings);
+  const {reservations, records} = bookings;
   const nextId = useRef(firstDemoPaymentId + records.length);
+
+  function commitBookings(next: typeof bookings) {
+    bookingsRef.current = next;
+    setBookings(next);
+  }
 
   function serviceInUse(id: string) {
     return slots.some((slot) => slot.serviceId === id)
-      || reservations.some((reservation) => reservation.serviceId === id && reservation.date >= today);
+      || reservations.some((reservation) => reservation.serviceId === id && reservation.date >= today && reservationBlocksSlot(reservation));
   }
 
   function saveService(draft: ServiceDraft, id?: string) {
@@ -153,28 +168,70 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
 
   function addReservation(selection: ReservationSelection, method: PaymentMethod | null) {
     const service = services.find((item) => item.id === selection.serviceId && item.active);
-    if (!service || !demoSlotsFor(today, service).some((slot) => slot.date === selection.date && slot.time === selection.time)) return null;
+    const slot = slots.find((item) => (
+      item.serviceId === selection.serviceId && item.date === selection.date && item.time === selection.time
+    ));
+    const current = bookingsRef.current;
+    if (!service || !slot || selection.date < today || blockingReservationForSlot(current.reservations, selection)) return null;
 
     const requiresPayment = service.priceCents > 0;
     if (requiresPayment && (!method || !settings.methods[method])) return null;
 
+    const status: ReservationStatus = requiresPayment && method === "card" ? "confirmed" : "pending";
     const reservation: DemoReservation = {
-      ...selection, reference: `DEMO-${nextId.current++}`, status: "confirmed",
+      ...selection, reference: `DEMO-${nextId.current++}`, status,
       serviceName: service.name, priceCents: service.priceCents,
+      history: [{status, changedAt: new Date().toISOString()}],
     };
     const payment = requiresPayment && method ? paymentFromBooking(reservation, method) : null;
-    setBookings((current) => ({
+    commitBookings({
       reservations: [reservation, ...current.reservations],
       records: payment ? [payment, ...current.records] : current.records,
-    }));
+    });
     return reservation;
   }
 
+  function updateReservationStatus(reference: string, status: ReservationStatus): ReservationActionResult {
+    const current = bookingsRef.current;
+    const reservation = current.reservations.find((item) => item.reference === reference);
+    if (!reservation) return {ok: false, reason: "notFound"};
+
+    const allowed = reservation.status === "pending"
+      ? status === "confirmed" || status === "rejected"
+      : reservation.status === "confirmed" && status === "cancelled";
+    if (!allowed) return {ok: false, reason: "invalidTransition"};
+
+    const changedAt = new Date().toISOString();
+    let refunded = false;
+    const nextRecords = current.records.map((payment) => {
+      if (status !== "cancelled" || payment.reference !== reference || payment.status !== "paid") return payment;
+      const next = setExampleStatus(payment, "refunded", changedAt);
+      refunded = next !== payment;
+      return next;
+    });
+    const nextReservation: DemoReservation = {
+      ...reservation,
+      status,
+      history: [...reservation.history, {status, changedAt}],
+    };
+    commitBookings({
+      reservations: current.reservations.map((item) => item.reference === reference ? nextReservation : item),
+      records: nextRecords,
+    });
+    return {ok: true, status, refunded};
+  }
+
   function updateStatus(reference: string, status: PaymentStatus) {
-    setBookings((current) => ({
+    const current = bookingsRef.current;
+    const payment = current.records.find((item) => item.reference === reference);
+    if (!payment) return false;
+    const next = setExampleStatus(payment, status);
+    if (next === payment) return false;
+    commitBookings({
       ...current,
-      records: current.records.map((item) => item.reference === reference ? setExampleStatus(item, status) : item),
-    }));
+      records: current.records.map((item) => item.reference === reference ? next : item),
+    });
+    return true;
   }
 
   return (
@@ -183,7 +240,7 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
       meditations, saveMeditation, removeMeditation,
       meditationSales, unlockedMeditationIds, purchaseMeditation, refundMeditation,
       nextSlotId: () => `example-added-${++slotSequence.current}`,
-      settings, setSettings, reservations, records, addReservation, updateStatus,
+      settings, setSettings, reservations, records, addReservation, updateReservationStatus, updateStatus,
     }}>
       {children}
     </DemoContext.Provider>

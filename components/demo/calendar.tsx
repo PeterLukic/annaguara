@@ -11,11 +11,12 @@ type Props = {
   date: string;
   onSelect: (date: string) => void;
   availableDates: ReadonlySet<string>;
+  occupiedDates?: ReadonlySet<string>;
   firstDate?: string;
   lastDate?: string;
 };
 
-export function DemoCalendar({today, date, onSelect, availableDates, firstDate, lastDate}: Props) {
+export function DemoCalendar({today, date, onSelect, availableDates, occupiedDates, firstDate, lastDate}: Props) {
   const locale = useLocale();
   const t = useTranslations("Demo");
   const labelId = useId();
@@ -50,17 +51,21 @@ export function DemoCalendar({today, date, onSelect, availableDates, firstDate, 
           const day = new Date(Date.UTC(year, month, index + 1));
           const key = dayKey(day);
           const available = availableDates.has(key);
+          const occupied = occupiedDates?.has(key) ?? false;
+          const marked = available || occupied;
           const selected = date === key;
           // A bounded calendar shows only bookable dates as actionable.
-          const disabled = Boolean(firstDate && !available);
+          const disabled = Boolean(firstDate && !marked);
           const tone = selected
             ? "bg-[#493426] text-white"
-            : available ? "bg-[#f3e5d2] font-semibold hover:bg-[#eddbc2]" : "hover:bg-[#f3e5d2]";
+            : available
+              ? "bg-[#f3e5d2] font-semibold hover:bg-[#eddbc2]"
+              : occupied ? "bg-[#f4dfb9] font-semibold text-[#6d491f] hover:bg-[#ecd29f]" : "hover:bg-[#f3e5d2]";
 
           return (
             <button
               aria-current={key === today ? "date" : undefined}
-              aria-label={available ? t("availableDay", {date: fullDate.format(day)}) : fullDate.format(day)}
+              aria-label={available ? t("availableDay", {date: fullDate.format(day)}) : occupied ? t("occupiedDay", {date: fullDate.format(day)}) : fullDate.format(day)}
               aria-pressed={selected}
               className={`min-h-10 rounded-lg text-sm transition-colors disabled:bg-transparent disabled:text-[#78675b] ${tone}`}
               disabled={disabled}

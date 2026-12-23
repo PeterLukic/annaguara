@@ -47,9 +47,22 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 - [x] Demonstrate exactly two payment methods for priced services: card payment for the full
   service price at booking and payment of the full service price at the appointment.
 - [x] Accept zero-price services and label them Free or Brezplačno. Skip payment selection for
-  these services and confirm them as demo reservations. Show them in the administration overview
-  and Reservations. Only priced bookings create payment records and contribute to payment totals.
-- [x] Add a fictional payments ledger with metrics, filters, status changes, and refund confirmation.
+  these services and create them as pending demo reservations for manual confirmation. Show them
+  in the administration overview and Reservations. Only priced bookings create payment records.
+- [x] Support pending, confirmed, rejected, and cancelled reservation states with guarded transitions,
+  localized actions and feedback, confirmation dialogs for rejection and cancellation, and an
+  append-only status history in the shared in-memory demo state.
+- [x] Use the administrator slot inventory as the booking source of truth. Pending and confirmed
+  reservations block a slot; rejected and cancelled reservations release an existing, unexpired
+  slot without recreating a removed slot. Keep booking, dashboard, availability, and calendar views synchronized.
+- [x] Automatically confirm only the successful simulated card-payment path. Keep pay-at-appointment
+  and free reservations pending until an administrator confirms them, without coupling reservation
+  confirmation to payment settlement.
+- [x] Add pending counts and quick confirmation to the dashboard. Distinguish pending, confirmed,
+  and available appointments in the admin calendar and retain closed reservations in history.
+- [x] Add a fictional payments ledger with metrics, filters, status changes, payment/refund history,
+  terminal refunds, and a simulated full-refund path when a paid reservation is cancelled. Exclude
+  unpaid rejected or cancelled reservations from outstanding-payment totals.
 - [x] Add shared in-memory settings to enable or disable each payment method and edit the
   bilingual cancellation and refund policy. Refreshing restores the defaults.
 - [x] Provide a manual walkthrough for the owner.
@@ -57,6 +70,10 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   service preselection, administration routes, and the disabled contact endpoint.
 - [ ] Complete the manual interaction and viewport checks on desktop, tablet, and phone.
 - [ ] Collect owner feedback and approve the requirements for a live system.
+
+The prototype does not send reservation confirmations or status notifications. Branded Slovenian
+and English email delivery, retry handling, and an auditable delivery log remain a future production
+integration using the existing dormant email adapter or its approved replacement.
 
 ## Meditation module roadmap
 
