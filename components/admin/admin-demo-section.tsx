@@ -1,10 +1,12 @@
 "use client";
 
-import {CalendarDays, Check, Clock3, ListChecks, X} from "lucide-react";
+import {CalendarDays, Clock3, ListChecks} from "lucide-react";
 import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
-import {useEffect, useRef, useState} from "react";
+import {useState} from "react";
 
+import {AppointmentSummary} from "@/components/admin/appointment-display";
+import {ReservationButtons, ReservationDetails, ReservationStatusBadge, useReservationActions} from "@/components/admin/reservation-actions";
 import {DemoAvailability} from "@/components/admin/demo-availability";
 import {DemoMeditationSales} from "@/components/admin/demo-meditation-sales";
 import {DemoMeditations} from "@/components/admin/demo-meditations";
@@ -18,13 +20,13 @@ import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
 import type {DemoAdminSection} from "@/lib/demo/admin-sections";
 import {
-  addDays, availableDemoSlots, displayDate, reservationBlocksSlot, reservationStatuses,
-  type DemoReservation, type DemoSlot, type ReservationStatus,
+  addDays, appointmentRange, appointmentStart, displayDate, isActiveReservation, reservationStatuses,
+  type Appointment, type AppointmentStatus, type DemoReservation, type ReservationStatus,
 } from "@/lib/demo/data";
-import {euros, type DemoPayment} from "@/lib/demo/payments";
+import {euros} from "@/lib/demo/payments";
 import {seedServices} from "@/lib/demo/services";
 
-export function AdminDemoSection({section}: {section: DemoAdminSection}) {
+export function AdminDemoSection({section, initialDate}: {section: DemoAdminSection; initialDate?: string}) {
   const t = useTranslations("AdminDemo");
 
   return (
@@ -35,7 +37,7 @@ export function AdminDemoSection({section}: {section: DemoAdminSection}) {
       </header>
       {section === "dashboard" && <Dashboard />}
       {section === "calendar" && <CalendarView />}
-      {section === "availability" && <DemoAvailability />}
+      {section === "availability" && <DemoAvailability initialDate={initialDate} key={initialDate ?? "all"} />}
       {section === "bookings" && <Reservations />}
       {section === "payments" && <DemoPayments />}
       {section === "services" && <DemoServices />}
@@ -49,17 +51,16 @@ export function AdminDemoSection({section}: {section: DemoAdminSection}) {
 }
 
 function Dashboard() {
-  const {today, slots, services, reservations} = useDemo();
+  const {now, appointments, services, reservations} = useDemo();
   const t = useTranslations("AdminDemo");
   const common = useTranslations("Common");
-  const openSlots = availableDemoSlots(slots, reservations, today);
-  const nextSlots = [...openSlots].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)).slice(0, 4);
-  const pendingCount = reservations.filter((reservation) => reservation.status === "pending").length;
+  const openSlots = appointments.filter((item) => item.status === "available");
+  const active = reservations.filter((item) => isActiveReservation(item, now));
   const stats = [
-    {label: "availability", value: openSlots.length, icon: Clock3, href: "/admin/availability"},
-    {label: "bookings", value: reservations.length, icon: ListChecks, href: "/admin/bookings"},
-    {label: "pendingReservations", value: pendingCount, icon: Clock3, href: "/admin/bookings"},
-    {label: "services", value: services.length, icon: CalendarDays, href: "/admin/services"},
+    {label: "upcomingSlots", value: openSlots.length, icon: Clock3, href: "/admin/availability"},
+    {label: "pendingReservations", value: active.filter((item) => item.status === "pending").length, icon: Clock3, href: "/admin/bookings"},
+    {label: "confirmedReservations", value: active.filter((item) => item.status === "confirmed" && appointmentStart(item) > now).length, icon: ListChecks, href: "/admin/bookings"},
+    {label: "activeServices", value: services.filter((item) => item.active).length, icon: CalendarDays, href: "/admin/services"},
   ] as const;
 
   return (
@@ -80,122 +81,83 @@ function Dashboard() {
           <h2 className="font-serif text-2xl">{t("upcomingSlots")}</h2>
           <Link className={buttonStyles("secondary")} href="/admin/availability">{t("manageSlots")}</Link>
         </div>
-        <SlotList slots={nextSlots} />
+        <AppointmentList appointments={openSlots.slice(0, 4)} />
       </section>
       <section className="demo-panel mt-5">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-serif text-2xl">{t("recentReservations")}</h2>
           <Link className={buttonStyles("secondary")} href="/admin/bookings">{common("viewAll")}</Link>
         </div>
-        <ReservationList actionMode="confirm" reservations={reservations.slice(0, 4)} />
+        <ReservationList reservations={active.slice(0, 4)} active quick />
       </section>
     </>
   );
 }
 
 function CalendarView() {
-  const {today, slots, reservations} = useDemo();
+  const {today, appointments} = useDemo();
   const [date, setDate] = useState(today);
   const locale = useLocale();
   const t = useTranslations("AdminDemo");
-  const openSlots = availableDemoSlots(slots, reservations, today);
-  const activeReservations = reservations.filter(reservationBlocksSlot);
+  const dayStatuses = new Map<string, Set<AppointmentStatus>>();
+  for (const appointment of appointments) {
+    const statuses = dayStatuses.get(appointment.date) ?? new Set<AppointmentStatus>();
+    statuses.add(appointment.status);
+    dayStatuses.set(appointment.date, statuses);
+  }
+  const selected = appointments.filter((appointment) => appointment.date === date);
+  const href = {pathname: "/admin/availability", query: {date}};
 
   return (
     <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
       <DemoCalendar
-        availableDates={new Set(openSlots.map((slot) => slot.date))}
+        availableDates={new Set()}
         date={date}
-        occupiedDates={new Set(activeReservations.map((reservation) => reservation.date))}
+        dayStatuses={dayStatuses}
         onSelect={setDate}
         today={today}
       />
-      <section aria-live="polite" className="demo-panel">
+      <section className="demo-panel">
         <h2 className="mb-4 font-serif text-2xl">{displayDate(date, locale)}</h2>
-        <CalendarDaySchedule
-          reservations={activeReservations.filter((reservation) => reservation.date === date)}
-          slots={openSlots.filter((slot) => slot.date === date)}
-        />
-        <Link className={`${buttonStyles("secondary")} mt-5`} href="/admin/availability">{t("manageSlots")}</Link>
+        <AppointmentList appointments={selected} showDate={false} />
+        <Link className={`${buttonStyles("secondary")} mt-5`} href={href}>{t(selected.length ? "manageSlots" : "addSlot")}</Link>
       </section>
     </div>
   );
 }
 
-function SlotList({slots}: {slots: DemoSlot[]}) {
+function AppointmentList({appointments, showDate = true}: {appointments: Appointment[]; showDate?: boolean}) {
   const t = useTranslations("AdminDemo");
-  const {services} = useDemo();
-  const locale = useLocale();
-  const language = locale === "sl" ? "sl" : "en";
-
-  if (!slots.length) return <p className="text-sm text-[#68584d]">{t("noSlots")}</p>;
-
+  if (!appointments.length) return <p className="text-sm text-[#68584d]" role="status">{t("noAppointments")}</p>;
   return (
     <ul className="divide-y divide-[#493426]/12">
-      {slots.map((slot) => (
-        <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-3 first:pt-0 last:pb-0" key={slot.id}>
-          <span className="font-semibold break-words">{services.find((service) => service.id === slot.serviceId)?.name[language]}</span>
-          <span className="text-sm tabular-nums text-[#68584d]">{displayDate(slot.date, locale)} · {slot.time}</span>
+      {appointments.map((appointment) => (
+        <li className="py-3 first:pt-0 last:pb-0" key={appointment.slotId}>
+          <AppointmentSummary appointment={appointment} showDate={showDate} />
         </li>
       ))}
     </ul>
   );
 }
 
-const reservationStatusColors: Record<ReservationStatus, string> = {
-  pending: "bg-[#f7ebd8] text-[#6d491f]",
-  confirmed: "bg-[#e6ebdf] text-[#395136]",
-  rejected: "bg-[#f8e6df] text-[#842f22]",
-  cancelled: "bg-[#f0ece8] text-[#594b42]",
-};
-
-function ReservationStatusBadge({status}: {status: ReservationStatus}) {
-  const t = useTranslations("AdminDemo");
-  return <span className={`inline-block rounded-full px-3 py-1 text-sm font-semibold ${reservationStatusColors[status]}`}>{t(status)}</span>;
-}
-
-function CalendarDaySchedule({slots, reservations}: {slots: DemoSlot[]; reservations: DemoReservation[]}) {
-  const {services} = useDemo();
-  const t = useTranslations("AdminDemo");
-  const language = useLocale() === "sl" ? "sl" : "en";
-
-  if (!slots.length && !reservations.length) return <p className="text-sm text-[#68584d]">{t("noSchedule")}</p>;
-
-  return (
-    <div className="space-y-5">
-      {reservations.length > 0 && (
-        <section>
-          <h3 className="mb-2 text-sm font-semibold text-[#68584d]">{t("bookedAppointments")}</h3>
-          <ul className="divide-y divide-[#493426]/12">
-            {[...reservations].sort((a, b) => a.time.localeCompare(b.time)).map((reservation) => (
-              <li className="flex flex-wrap items-center justify-between gap-2 py-3" key={reservation.reference}>
-                <div>
-                  <p className="font-semibold">{(services.find((service) => service.id === reservation.serviceId)?.name ?? reservation.serviceName)[language]}</p>
-                  <p className="mt-0.5 text-sm tabular-nums text-[#68584d]">{reservation.time} · {reservation.reference}</p>
-                </div>
-                <ReservationStatusBadge status={reservation.status} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {slots.length > 0 && (
-        <section>
-          <h3 className="mb-2 text-sm font-semibold text-[#68584d]">{t("availableAppointments")}</h3>
-          <SlotList slots={[...slots].sort((a, b) => a.time.localeCompare(b.time))} />
-        </section>
-      )}
-    </div>
-  );
-}
-
 function Reservations() {
-  const {reservations} = useDemo();
+  const {reservations, now} = useDemo();
   const t = useTranslations("AdminDemo");
+  const [tab, setTab] = useState<"active" | "history">("active");
   const [filter, setFilter] = useState<"all" | ReservationStatus>("all");
+  const active = reservations.filter((reservation) => isActiveReservation(reservation, now));
+  const history = reservations.filter((reservation) => !isActiveReservation(reservation, now));
+  const list = (tab === "active" ? active : history).filter((reservation) => filter === "all" || reservation.status === filter);
 
   return (
     <section className="demo-panel">
+      <div className="mb-5 grid gap-2 sm:grid-cols-2" role="group" aria-label={t("reservationGroup")}>
+        {(["active", "history"] as const).map((value) => (
+          <button aria-pressed={tab === value} className={`min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold ${tab === value ? "border-[#493426] bg-[#493426] text-white" : "border-[#493426]/15 bg-[#fffaf3] hover:border-[#c9a96e]"}`} key={value} onClick={() => {setTab(value); setFilter("all");}} type="button">
+            {t(value === "active" ? "activeReservations" : "reservationHistory")} ({value === "active" ? active.length : history.length})
+          </button>
+        ))}
+      </div>
       <label className="mb-5 block max-w-xs">
         <span className="field-label">{t("statusFilter")}</span>
         <SelectField onChange={(event) => {
@@ -205,133 +167,46 @@ function Reservations() {
           {["all", ...reservationStatuses].map((item) => <option key={item} value={item}>{t(item)}</option>)}
         </SelectField>
       </label>
-      <ReservationList actionMode="all" reservations={reservations.filter((reservation) => filter === "all" || reservation.status === filter)} showHistory />
+      <ReservationList reservations={list} active={tab === "active"} />
     </section>
   );
 }
 
-function ReservationList({reservations, actionMode = "none", showHistory = false}: {
-  reservations: DemoReservation[];
-  actionMode?: "none" | "confirm" | "all";
-  showHistory?: boolean;
+function ReservationList({reservations, active, quick = false}: {
+  reservations: DemoReservation[]; active: boolean; quick?: boolean;
 }) {
-  const {services, records, updateReservationStatus} = useDemo();
+  const {records} = useDemo();
   const t = useTranslations("AdminDemo");
   const common = useTranslations("Common");
+  const demo = useTranslations("Demo");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
-  const [pendingAction, setPendingAction] = useState<{reservation: DemoReservation; status: "rejected" | "cancelled"}>();
-  const [feedback, setFeedback] = useState<{key: string; error?: boolean}>();
-  const historyDate = new Intl.DateTimeFormat(locale, {dateStyle: "medium", timeStyle: "short"});
-
-  function applyStatus(reference: string, status: ReservationStatus) {
-    const result = updateReservationStatus(reference, status);
-    if (!result.ok) {
-      setFeedback({key: result.reason === "notFound" ? "reservationNotFound" : "invalidStatusChange", error: true});
-      return;
-    }
-    setFeedback({
-      key: status === "confirmed"
-        ? "reservationConfirmed"
-        : status === "rejected"
-          ? "reservationRejected"
-          : result.refunded ? "reservationCancelledRefunded" : "reservationCancelled",
-    });
-  }
-
+  const actions = useReservationActions();
   return (
     <>
-      {feedback && <p className={`mb-4 rounded-xl px-4 py-3 text-sm ${feedback.error ? "bg-[#f8e6df] text-[#842f22]" : "bg-[#e6ebdf] text-[#395136]"}`} role={feedback.error ? "alert" : "status"}>{t(feedback.key)}</p>}
+      {actions.feedback}
       {!reservations.length && <p className="text-sm text-[#68584d]">{t("noReservations")}</p>}
       <ul className="divide-y divide-[#493426]/12">
         {reservations.map((reservation) => (
           <li className="py-4 first:pt-0 last:pb-0" key={reservation.reference}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold break-words">{(services.find((service) => service.id === reservation.serviceId)?.name ?? reservation.serviceName)[language]}</p>
-                <p className="mt-0.5 text-sm text-[#68584d]">{t("sampleVisitor", {id: reservation.reference})} · {displayDate(reservation.date, locale)} · {reservation.time}</p>
+                <p className="font-semibold break-words">{reservation.serviceName[language]}</p>
+                <p className="mt-1 text-sm text-[#68584d]">{t("sampleVisitor", {id: reservation.reference})} · {displayDate(reservation.date, locale)} · {appointmentRange(reservation, locale)} · {demo("minutes", {count: reservation.duration})}</p>
+                <p className="mt-1 text-sm font-semibold">{reservation.priceCents === 0 ? common("free") : euros(reservation.priceCents, locale)}</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {reservation.priceCents === 0 && <span className="rounded-full bg-[#f3e5d2] px-3 py-1 text-sm font-medium">{common("free")}</span>}
-                <ReservationStatusBadge status={reservation.status} />
-              </div>
+              <ReservationStatusBadge status={reservation.status} />
             </div>
-            {actionMode !== "none" && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {reservation.status === "pending" && (
-                  <button className={`${buttonStyles()} gap-2`} onClick={() => applyStatus(reservation.reference, "confirmed")} type="button"><Check aria-hidden="true" size={16} />{t("confirmReservation")}</button>
-                )}
-                {actionMode === "all" && reservation.status === "pending" && (
-                  <button className={buttonStyles("secondary")} onClick={() => setPendingAction({reservation, status: "rejected"})} type="button">{t("rejectReservation")}</button>
-                )}
-                {actionMode === "all" && reservation.status === "confirmed" && (
-                  <button className={buttonStyles("secondary")} onClick={() => setPendingAction({reservation, status: "cancelled"})} type="button">{t("cancelReservation")}</button>
-                )}
-              </div>
-            )}
-            {showHistory && (
-              <details className="mt-3 text-sm">
-                <summary className="cursor-pointer font-semibold text-[#68584d]">{t("statusHistory")}</summary>
-                <ol className="mt-2 border-l-2 border-[#c9a96e]/45 pl-4">
-                  {reservation.history.map((entry, index) => (
-                    <li className="py-1" key={`${entry.changedAt}-${entry.status}-${index}`}>
-                      <ReservationStatusBadge status={entry.status} /> <span className="ml-1 text-[#68584d]">{historyDate.format(new Date(entry.changedAt))}</span>
-                    </li>
-                  ))}
-                </ol>
-              </details>
-            )}
+            {active && <div className="mt-3"><ReservationButtons reservation={reservation} onAction={actions.request} quick={quick} /></div>}
+            {!quick && !active && <details className="mt-3 text-sm">
+              <summary className="cursor-pointer font-semibold text-[#68584d]">{t("viewReservationDetails")}</summary>
+              <div className="mt-3"><ReservationDetails reservation={reservation} payment={records.find((item) => item.reference === reservation.reference)} /></div>
+            </details>}
           </li>
         ))}
       </ul>
-      {pendingAction && (
-        <ReservationActionDialog
-          action={pendingAction.status}
-          onClose={() => setPendingAction(undefined)}
-          onConfirm={() => {
-            applyStatus(pendingAction.reservation.reference, pendingAction.status);
-            setPendingAction(undefined);
-          }}
-          payment={records.find((record) => record.reference === pendingAction.reservation.reference)}
-          reservation={pendingAction.reservation}
-        />
-      )}
+      {actions.dialog}
     </>
-  );
-}
-
-function ReservationActionDialog({action, reservation, payment, onClose, onConfirm}: {
-  action: "rejected" | "cancelled";
-  reservation: DemoReservation;
-  payment?: DemoPayment;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const t = useTranslations("AdminDemo");
-  const locale = useLocale();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const refundable = payment?.status === "paid" ? payment.receivedCents - payment.refundedCents : 0;
-
-  useEffect(() => {
-    if (dialog.current && !dialog.current.open) dialog.current.showModal();
-  }, []);
-
-  return (
-    <dialog aria-labelledby="reservation-action-title" className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-lg rounded-3xl border border-[#c9a96e]/45 bg-[#fffaf3] p-5 text-[#493426] shadow-xl backdrop:bg-[#38271e]/65 sm:p-7" onCancel={(event) => {event.preventDefault(); onClose();}} ref={dialog}>
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-serif text-3xl" id="reservation-action-title">{t(action === "rejected" ? "rejectReservation" : "cancelReservation")}</h2>
-          <p className="mt-1 text-sm text-[#68584d]">{reservation.reference}</p>
-        </div>
-        <button aria-label={t("closeReservationDialog")} className="grid size-11 shrink-0 place-items-center rounded-full border border-[#493426]/15 hover:bg-[#f3e5d2]" onClick={onClose} type="button"><X aria-hidden="true" size={20} /></button>
-      </header>
-      <p className="mt-5 leading-7">{t(action === "rejected" ? "rejectQuestion" : refundable > 0 ? "cancelPaidQuestion" : "cancelQuestion", {amount: euros(refundable, locale)})}</p>
-      {refundable > 0 && <p className="mt-3 rounded-xl bg-[#f7ebd8] px-4 py-3 text-sm leading-6">{t("simulatedRefundNotice")}</p>}
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
-        <button className={buttonStyles("secondary")} onClick={onClose} type="button">{t("keepReservation")}</button>
-        <button className={buttonStyles()} onClick={onConfirm} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
-      </div>
-    </dialog>
   );
 }
 

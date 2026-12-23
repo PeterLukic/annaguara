@@ -85,16 +85,37 @@ Use only fictional or non-confidential recordings you have permission to use. Th
 
 ## Administration preview
 
-- [ ] Open each admin section in both languages. Filter Reservations by Pending, Confirmed, Rejected, and Cancelled. Check the amber, green, red, and gray indicators and open the status history.
-- [ ] Confirm a pending reservation from Reservations and from the dashboard quick action. Verify the pending count, current status, available-slot count, calendar, and action buttons update immediately. Confirming an unpaid reservation must not mark its payment Paid.
-- [ ] Start rejecting a pending reservation and cancel the dialog. Repeat and confirm rejection. Verify the reservation remains in history, repeated actions are unavailable, and its future source slot becomes bookable again.
-- [ ] Start cancelling a confirmed unpaid reservation and cancel the dialog. Repeat and confirm cancellation. Verify its payment status stays separate and the unpaid record no longer contributes to the outstanding total.
-- [ ] Create a card booking, then cancel its confirmed reservation. Verify the dialog clearly states the simulated full refund amount. After confirmation, check the reservation is Cancelled, the payment is Refunded, and payment history contains the original payment and one refund. Verify a second refund is unavailable.
-- [ ] Add a future slot, then try the same date and time again. The second attempt should show the duplicate message.
-- [ ] Edit the new slot. Open Calendar and select its date. The edited time should appear as available. Pending and confirmed appointments must appear separately with their current status and must not also appear as available.
-- [ ] Return to Available slots and delete it. Try Keep slot first, then confirm the deletion.
-- [ ] Cancel or reject a reservation, then delete its released source slot. Verify the slot does not reappear after later status or payment actions. Verify expired slots are never offered for booking.
-- [ ] Refresh to restore the initial examples. Public booking, dashboard, admin availability, and calendar must use the same in-memory schedule.
+- [ ] Open Administration in both languages. The existing `/admin/availability` route is named **Termini** or **Appointments**. Check All appointments, Available, Pending and Booked tabs, their counters, service, date, start/end time, duration and green/amber/red text indicators. Apply a date filter and clear it.
+- [ ] Open Reservations. Confirm that seeded past, rejected and cancelled records appear in Reservation history, while upcoming pending and confirmed records appear in Active reservations. Try all four detailed status filters and inspect status/payment histories. Verify past records have no status-changing actions.
+- [ ] Confirm a pending reservation from Appointments, Reservations and the dashboard quick action (use a different pending booking for each). Verify the counts, calendar and actions update. Confirming an unpaid reservation leaves its payment Unpaid.
+- [ ] From a pending appointment, open View details. Check the original service, reference, date, time range, duration, price and payment status. Repeat from a booked appointment and verify the cancellation action is available.
+- [ ] Check the dashboard counts against the appointment and reservation lists. Deactivate a service and verify the active-service count decreases; reactivate it. Closed and past reservations do not inflate the active counts.
+- [ ] Create multiple appointments on a free future day, book one with pay-at-appointment and one with card, and leave one available. Verify the calendar shows green, amber and red dots on that day and all three rows in chronological order with their time ranges and duration. Select a different day and return. Click Manage appointments and verify the selected date filters the list.
+- [ ] Select an empty future day in Calendar, click Add appointment, and verify the date is prefilled. On a phone and by keyboard, check tabs, date filters, dialogs, status text, touch targets, wrapping, and Escape.
+- [ ] Refresh to restore the initial examples. Booking, dashboard, Appointments and Calendar use the same schedule within one locale and tab.
+
+## Appointment validation
+
+Use an otherwise empty future date for each example, in the same locale and tab.
+
+- [ ] With the 60-minute Individual session, add 12:30–13:30. Submit the same date and start time again. Verify the informational duplicate message identifies the existing service and offers Edit existing appointment. Click it and change the time; the same appointment is updated and the count does not increase.
+- [ ] Try the same start time for another service. The message identifies the existing service, and editing loads that appointment. Book it as pending, then try duplicating it again. The warning identifies Pending; after confirmation it identifies Booked. Neither warning offers editing or creates a new appointment.
+- [ ] With the existing 12:30–13:30 appointment, try 13:00–14:00 and 12:00–13:00. Both overlap and must be rejected with the conflicting time range. Try a different service that overlaps, and try editing another available appointment into the conflict. All are rejected.
+- [ ] Add 13:30–14:30 and 11:30–12:30. Both adjacent appointments are permitted. Save an existing appointment without changing its time; it does not conflict with itself.
+- [ ] Create 23:30–00:30 on one day and attempt 00:15 the following day. It conflicts. Try 00:30 the following day; the adjacent interval is accepted. Check the end date in the displayed time range.
+- [ ] Edit a service duration so its available appointment would overlap the next appointment. Saving is rejected with a localized conflict range, and the original duration remains. Shorten it or move the conflicting appointment, then save. Book an appointment and edit the service name, price and duration; the reservation and linked payment retain their original values and the occupied interval uses its original duration.
+- [ ] Try adding yesterday's date, a past time today, or moving an available appointment into the past. All are rejected. Add a time several minutes in the future today; it is available. If convenient, change the browser/device timezone while retaining the same actual time and confirm that Ljubljana time governs validation.
+- [ ] Open booking for an appointment starting in the next few minutes and reach Review before its start. Wait until it starts, then try to submit. It disappears from public options and available counters, the stale selection is rejected, and no new reservation or payment is created. If a valid booking is made before the start, verify it remains active until its end time, then moves to history.
+- [ ] On a Ljubljana spring daylight-saving transition date, try a nonexistent local time such as 02:30; it is rejected. On the autumn transition date, the repeated 02:30 time uses the earlier occurrence; the same local start time cannot be added twice.
+
+## Cancellation, rejection and appointment disposition
+
+- [ ] Open a pending reservation's Reject dialog. Verify the service, reference, date/time range, payment status and two radio options, with release selected by default. Close the dialog once and check that nothing changed. Confirm rejection with release selected, then verify the original appointment is available exactly once, the reservation is in history and no outstanding payment is counted.
+- [ ] Reject a different pending reservation with Remove selected. Verify the appointment disappears from Appointments, public booking and Calendar while the reservation stays in history. Create a new appointment at the removed time; it is accepted when no other appointment overlaps.
+- [ ] Confirm a pay-at-appointment reservation, then cancel it with release selected. Verify the original appointment returns and the payment remains Unpaid but is excluded from outstanding totals. Cancel another booked appointment with Remove selected and verify it disappears without deleting the reservation or payment.
+- [ ] Book a paid card appointment and cancel it. Verify the dialog displays the full simulated refund amount. Confirm with either disposition and check that the reservation is Cancelled, the payment is Refunded, received and refunded amounts are preserved, and revenue decreases once. Try a repeated cancellation or refund; neither is possible. Repeat the other disposition with a fresh card booking.
+- [ ] Cancel an ongoing appointment with release selected. Its start is in the past, so the slot is not restored. Verify the feedback and history. After a successful release, delete that appointment (cancel the deletion once, then confirm). The historical reservation remains and its slot does not return.
+- [ ] Create a service with just one future appointment and book it. Increase the service duration while preserving the original occupied interval, then add an adjacent future appointment at the original end (choose a different service). If releasing the original would overlap using the new duration, verify cancellation or rejection preserves history but leaves the conflicting source appointment unavailable.
 
 ## Service management
 

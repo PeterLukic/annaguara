@@ -1,4 +1,4 @@
-import {addDays, sampleTimesFor, type DemoReservation} from "@/lib/demo/data";
+import {addDays, sampleTimesFor, seedDemoReservations, type DemoReservation} from "@/lib/demo/data";
 import {seedServices, type ServiceText} from "@/lib/demo/services";
 
 export const paymentMethods = ["card", "appointment"] as const;
@@ -39,6 +39,7 @@ export function euros(cents: number, locale: string) {
 
 export function setExampleStatus(payment: DemoPayment, status: PaymentStatus, changedAt = new Date().toISOString()): DemoPayment {
   if (payment.status === status || payment.status === "refunded") return payment;
+  if (payment.status === "paid" && status !== "refunded") return payment;
   if (status === "refunded") {
     if (payment.receivedCents <= payment.refundedCents) return payment;
     return {
@@ -80,7 +81,7 @@ export function seedDemoPayments(today: string) {
     {customer: "Tim Vzorec", service: seedServices[0], method: "appointment", status: "cancelled"},
   ] as const;
 
-  return examples.map((item, index) => {
+  const standalone = examples.map((item, index) => {
     const payment: DemoPayment = {
       reference: `DEMO-${firstDemoPaymentId + index}`, customer: item.customer, serviceId: item.service.id,
       serviceName: item.service.name, date: addDays(today, index + 1), time: sampleTimesFor(item.service.id)[0], priceCents: item.service.priceCents,
@@ -91,6 +92,15 @@ export function seedDemoPayments(today: string) {
       ? setExampleStatus(setExampleStatus(payment, "paid", `${today}T09:00:00.000Z`), "refunded", `${today}T10:00:00.000Z`)
       : setExampleStatus(payment, item.status, `${today}T09:00:00.000Z`);
   });
+  const linked = seedDemoReservations(today).map((reservation) => {
+    const paid = reservation.status === "confirmed" || reservation.status === "cancelled";
+    const payment: DemoPayment = {
+      ...paymentFromBooking(reservation, paid ? "card" : "appointment"),
+      history: [{status: paid ? "paid" : "unpaid", changedAt: reservation.history[0].changedAt}],
+    };
+    return reservation.status === "cancelled" ? setExampleStatus(payment, "refunded", `${today}T10:00:00.000Z`) : payment;
+  });
+  return [...linked, ...standalone];
 }
 
 export function paymentMetrics(records: DemoPayment[], reservations: DemoReservation[] = []) {
@@ -104,7 +114,7 @@ export function paymentMetrics(records: DemoPayment[], reservations: DemoReserva
     totals.refunds += payment.refundedCents;
     if (payment.status === "paid") totals.paid++;
     if (payment.status === "unpaid" && !closedReservations.has(payment.reference)) totals.unpaid++;
-    if (payment.status === "pending") totals.pending++;
+    if (payment.status === "pending" && !closedReservations.has(payment.reference)) totals.pending++;
     return totals;
   }, {revenue: 0, refunds: 0, paid: 0, unpaid: 0, pending: 0});
 }

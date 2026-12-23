@@ -43,7 +43,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const demo = useTranslations("Demo");
   const paymentText = useTranslations("Payments");
   const locale = useLocale();
-  const {today, settings, slots: adminSlots, reservations, addReservation} = useDemo();
+  const {today, settings, appointments, addReservation} = useDemo();
   const [currentStage, setStage] = useState<Stage>("schedule");
   const [serviceId, setServiceId] = useState(initialService.id);
   const [date, setDate] = useState("");
@@ -61,8 +61,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const price = confirmation?.priceCents ?? service.priceCents;
   const isFree = price === 0;
   const stage = isFree && currentStage === "payment" ? "review" : currentStage;
-  const slots = availableDemoSlots(adminSlots, reservations, today, service.id)
-    .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const slots = availableDemoSlots(appointments, service.id);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
   const slotAvailable = !!selectedService && slots.some((slot) => slot.date === date && slot.time === time);
@@ -125,7 +124,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
       <div>
         <dt className="text-[#68584d]">{t("service")}</dt>
         <dd className="mt-1 break-words font-semibold">{(confirmation?.serviceName ?? service.name)[language]}</dd>
-        <dd className="mt-1 flex items-center gap-2 text-[#68584d]"><Clock3 aria-hidden="true" size={15} />{demo("minutes", {count: service.duration})}</dd>
+        <dd className="mt-1 flex items-center gap-2 text-[#68584d]"><Clock3 aria-hidden="true" size={15} />{demo("minutes", {count: confirmation?.duration ?? service.duration})}</dd>
       </div>
       <div className="border-t border-[#493426]/12 pt-4">
         <dt className="text-[#68584d]">{t("dateTime")}</dt>
@@ -156,6 +155,12 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
         {stage === "complete" && <span className="mb-5 inline-grid size-14 place-items-center rounded-full bg-[#f3e5d2] text-[#493426]"><Check aria-hidden="true" size={27} /></span>}
         <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{t(stage === "complete" ? completionTitle : `${stage}Title`)}</h2>
         <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{t(stage === "complete" ? completionHint : `${stage}Hint`)}</p>
+        {stage !== "schedule" && stage !== "complete" && (!slotAvailable || submissionError) && (
+          <div className="mb-5 rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]">
+            <p role="alert">{t("slotNoLongerAvailable")}</p>
+            <button className={`${buttonStyles("secondary")} mt-2`} onClick={() => navigate("schedule")} type="button">{t("chooseAnotherAppointment")}</button>
+          </div>
+        )}
 
         {stage === "schedule" && (
           <div className="space-y-6">
@@ -192,7 +197,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                       <p className="mb-3 text-sm text-[#68584d]">{chosenDate}</p>
                       <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
                         {slots.filter((slot) => slot.date === date).map((slot) => (
-                          <label className="cursor-pointer" key={slot.id}>
+                          <label className="cursor-pointer" key={slot.slotId}>
                             <input checked={time === slot.time} className="peer sr-only" name="demo-time" onChange={() => setTime(slot.time)} type="radio" value={slot.time} />
                             <span className="block rounded-xl border border-[#493426]/20 bg-white px-3 py-2.5 text-center text-sm font-semibold hover:bg-[#f3e5d2] peer-checked:bg-[#493426] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">{slot.time}</span>
                           </label>
@@ -203,6 +208,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                 </div>
               </fieldset>
             </div>
+            {!slots.length && <p role="status" className="text-sm text-[#68584d]">{t("noAvailableAppointments")}</p>}
             <button className={buttonStyles()} disabled={!slotAvailable} onClick={() => navigate("details")} type="button">{t("continue")}</button>
           </div>
         )}
@@ -260,7 +266,6 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
               {(["name", "email", "phone"] as const).map((field) => <div key={field}><dt className="text-[#68584d]">{t(field)}</dt><dd className="mt-1 font-semibold">{details[field]}</dd></div>)}
             </dl>
             {priceSummary}
-            {submissionError && <p className="mt-5 rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]" role="alert">{t("slotNoLongerAvailable")}</p>}
             {!isFree && (
               <details className="mt-5 rounded-xl border border-[#493426]/14 px-4 py-3 text-sm">
                 <summary className="cursor-pointer font-semibold">{paymentText("policy")}</summary>

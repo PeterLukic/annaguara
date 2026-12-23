@@ -4,70 +4,76 @@ import {Pencil, Plus, Trash2} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useRef, useState, type FormEvent} from "react";
 
+import {AppointmentSummary} from "@/components/admin/appointment-display";
+import {ReservationButtons, useReservationActions} from "@/components/admin/reservation-actions";
 import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
-import {addDays, blockingReservationForSlot, displayDate, type DemoSlot} from "@/lib/demo/data";
+import {addDays, appointmentRange, appointmentStatuses, displayDate, type Appointment, type AppointmentStatus, type DemoSlot} from "@/lib/demo/data";
 
-const bySlotTime = (a: DemoSlot, b: DemoSlot) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`);
+type Filter = "all" | AppointmentStatus;
 
-export function DemoAvailability() {
-  const {today, services, slots, reservations, setSlots, nextSlotId} = useDemo();
+export function DemoAvailability({initialDate}: {initialDate?: string}) {
+  const {today, services, appointments, saveSlot, removeSlot} = useDemo();
   const t = useTranslations("AdminDemo");
   const catalog = useTranslations("ServiceManagement");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
   const activeServices = services.filter((service) => service.active);
-  const initialSlot: DemoSlot = {id: "", date: addDays(today, 1), time: "09:00", serviceId: activeServices[0]?.id ?? ""};
-  const [draft, setDraft] = useState(initialSlot);
+  const [dateFilter, setDateFilter] = useState(initialDate ?? "");
+  const emptyDraft = (): DemoSlot => ({id: "", date: dateFilter || addDays(today, 1), time: "09:00", serviceId: activeServices[0]?.id ?? ""});
+  const [draft, setDraft] = useState(emptyDraft);
+  const [filter, setFilter] = useState<Filter>("all");
   const serviceOptions = services.filter((service) => service.active || (draft.id && service.id === draft.serviceId));
-  const serviceId = serviceOptions.some((service) => service.id === draft.serviceId) ? draft.serviceId : initialSlot.serviceId;
-  const [feedback, setFeedback] = useState<{key: string; error?: boolean}>();
+  const serviceId = serviceOptions.some((service) => service.id === draft.serviceId) ? draft.serviceId : activeServices[0]?.id ?? "";
+  const [feedback, setFeedback] = useState<{message: string; error?: boolean; existing?: Appointment}>();
   const [askDelete, setAskDelete] = useState<string>();
   const editor = useRef<HTMLHeadingElement>(null);
+  const actions = useReservationActions();
+  const dated = appointments.filter((item) => !dateFilter || item.date === dateFilter);
+  const visible = dated.filter((item) => filter === "all" || item.status === filter);
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!serviceId) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || draft.date < today || !/^([01]\d|2[0-3]):[0-5]\d$/.test(draft.time)) {
-      setFeedback({key: "invalidSlot", error: true});
+    const result = saveSlot({...draft, serviceId});
+    if (!result.ok) {
+      if (result.reason === "conflict") {
+        const {appointment, kind} = result.conflict;
+        const values = {
+          date: displayDate(appointment.date, locale), time: appointment.time,
+          range: appointmentRange(appointment, locale), service: appointment.serviceName[language],
+          status: t(`appointment_${appointment.status}`),
+        };
+        const identicalAvailable = kind === "duplicate" && appointment.status === "available";
+        setFeedback({
+          message: t(identicalAvailable ? "duplicateAvailable" : kind === "duplicate" ? "duplicateOccupied" : "overlapConflict", values),
+          error: !identicalAvailable,
+          existing: identicalAvailable ? appointment : undefined,
+        });
+      } else {
+        const keys = {invalid: "invalidSlot", past: "pastSlot", occupied: "occupiedSlot", notFound: "slotNotFound"} as const;
+        setFeedback({message: t(keys[result.reason]), error: true});
+      }
       return;
     }
-
-    if (slots.some((slot) => slot.id !== draft.id && slot.date === draft.date && slot.time === draft.time)) {
-      setFeedback({key: "duplicateSlot", error: true});
-      return;
-    }
-
-    if (blockingReservationForSlot(reservations, draft)) {
-      setFeedback({key: "occupiedSlot", error: true});
-      return;
-    }
-
-    const updated = {...draft, serviceId, id: draft.id || nextSlotId()};
-    setSlots((current) => draft.id ? current.map((slot) => slot.id === draft.id ? updated : slot) : [...current, updated]);
-    setFeedback({key: draft.id ? "slotUpdated" : "slotAdded"});
-    setDraft(initialSlot);
+    setFeedback({message: t(draft.id ? "slotUpdated" : "slotAdded")});
+    if (dateFilter && draft.date !== dateFilter) setDateFilter(draft.date);
+    setDraft({...emptyDraft(), date: draft.date});
     setAskDelete(undefined);
   }
 
-  function edit(slot: DemoSlot) {
-    setDraft(slot);
+  function edit(appointment: Appointment) {
+    setDraft({id: appointment.slotId, date: appointment.date, time: appointment.time, serviceId: appointment.serviceId});
     setFeedback(undefined);
     setAskDelete(undefined);
     editor.current?.focus();
   }
 
-  function remove(slot: DemoSlot) {
-    if (blockingReservationForSlot(reservations, slot)) {
-      setFeedback({key: "occupiedSlot", error: true});
-      setAskDelete(undefined);
-      return;
-    }
-    setSlots((current) => current.filter((entry) => entry.id !== slot.id));
-    if (draft.id === slot.id) setDraft(initialSlot);
+  function remove(appointment: Appointment) {
+    const removed = removeSlot(appointment.slotId);
     setAskDelete(undefined);
-    setFeedback({key: "slotDeleted"});
+    if (removed && draft.id === appointment.slotId) setDraft(emptyDraft());
+    setFeedback({message: t(removed ? "slotDeleted" : "occupiedSlot"), error: !removed});
     editor.current?.focus();
   }
 
@@ -81,7 +87,7 @@ export function DemoAvailability() {
             <input className="field-input min-w-0" min={today} onChange={(event) => setDraft({...draft, date: event.target.value})} required type="date" value={draft.date} />
           </label>
           <label className="block min-w-0">
-            <span className="field-label">{t("time")}</span>
+            <span className="field-label">{t("startTime")}</span>
             <input className="field-input min-w-0" onChange={(event) => setDraft({...draft, time: event.target.value})} required type="time" value={draft.time} />
           </label>
           <label className="block min-w-0 sm:col-span-2 xl:col-span-1">
@@ -98,47 +104,67 @@ export function DemoAvailability() {
           <button className={`${buttonStyles()} gap-2`} disabled={!serviceId} type="submit">
             {draft.id ? <Pencil aria-hidden="true" size={16} /> : <Plus aria-hidden="true" size={17} />}{draft.id ? t("saveSlot") : t("addSlot")}
           </button>
-          {draft.id && <button className={buttonStyles("secondary")} onClick={() => {setDraft(initialSlot); setFeedback(undefined);}} type="button">{t("cancelEdit")}</button>}
+          {draft.id && <button className={buttonStyles("secondary")} onClick={() => {setDraft(emptyDraft()); setFeedback(undefined);}} type="button">{t("cancelEdit")}</button>}
         </div>
         {feedback && (
-          <p className={`mt-4 rounded-lg px-3 py-2 text-sm ${feedback.error ? "bg-[#f8e6df] text-[#842f22]" : "bg-[#eee9d9] text-[#493426]"}`} role={feedback.error ? "alert" : "status"}>{t(feedback.key)}</p>
+          <div className={`mt-4 rounded-lg px-3 py-3 text-sm ${feedback.error ? "bg-[#f8e6df] text-[#842f22]" : "bg-[#eee9d9] text-[#493426]"}`}>
+            <p role={feedback.error ? "alert" : "status"}>{feedback.message}</p>
+            {feedback.existing && <button className={`${buttonStyles("secondary")} mt-3`} onClick={() => {
+              const existing = appointments.find((item) => item.slotId === feedback.existing?.slotId && item.status === "available");
+              if (existing) edit(existing);
+              else setFeedback({message: t("occupiedSlot"), error: true});
+            }} type="button">{t("editExistingAppointment")}</button>}
+          </div>
         )}
       </form>
 
       <section className="demo-panel">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-serif text-2xl">{t("slotList")}</h2>
-          <span className="text-sm text-[#68584d]">{t("slotCount", {count: slots.length})}</span>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="block min-w-0">
+              <span className="field-label">{t("date")}</span>
+              <input className="field-input min-w-0" type="date" value={dateFilter} onChange={(event) => {
+                setDateFilter(event.target.value);
+                if (!draft.id && event.target.value) setDraft({...draft, date: event.target.value});
+              }} />
+            </label>
+            {dateFilter && <button className={buttonStyles("secondary")} onClick={() => setDateFilter("")} type="button">{t("allDates")}</button>}
+          </div>
         </div>
-        {slots.length === 0 && <p className="text-sm text-[#68584d]">{t("noSlots")}</p>}
+        <div aria-label={t("appointmentStatusFilter")} className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group">
+          {(["all", ...appointmentStatuses] as const).map((item) => (
+            <button aria-pressed={filter === item} className={`min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold transition ${filter === item ? "border-[#493426] bg-[#493426] text-white" : "border-[#493426]/15 bg-[#fffaf3] hover:border-[#c9a96e]"}`} key={item} onClick={() => setFilter(item)} type="button">
+              {t(item === "all" ? "allAppointments" : `appointment_${item}`)} <span className="tabular-nums">({item === "all" ? dated.length : dated.filter((entry) => entry.status === item).length})</span>
+            </button>
+          ))}
+        </div>
+        {actions.feedback}
+        {!visible.length && <p className="text-sm text-[#68584d]" role="status">{t("noAppointments")}</p>}
         <ul className="divide-y divide-[#493426]/12">
-          {[...slots].sort(bySlotTime).map((slot) => {
-            const reservation = blockingReservationForSlot(reservations, slot);
-            return (
-              <li className="py-3 first:pt-0 last:pb-0" key={slot.id}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-semibold">{displayDate(slot.date, locale)} · <span className="tabular-nums">{slot.time}</span></p>
-                    <p className="mt-0.5 break-words text-sm text-[#68584d]">{services.find((service) => service.id === slot.serviceId)?.name[language]}</p>
-                    {reservation && <p className="mt-1 text-sm font-semibold text-[#6d491f]">{t("occupiedByReservation", {status: t(reservation.status)})}</p>}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    <button className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-[#f3e5d2] disabled:cursor-not-allowed disabled:opacity-45" disabled={Boolean(reservation)} onClick={() => edit(slot)} type="button"><Pencil aria-hidden="true" size={15} />{t("edit")}</button>
-                    <button aria-expanded={askDelete === slot.id} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#842f22] hover:bg-[#f8e6df] disabled:cursor-not-allowed disabled:opacity-45" disabled={Boolean(reservation)} onClick={() => setAskDelete(askDelete === slot.id ? undefined : slot.id)} type="button"><Trash2 aria-hidden="true" size={15} />{t("delete")}</button>
-                  </div>
-                </div>
-                {askDelete === slot.id && (
-                  <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl bg-[#f8e6df] px-3 py-2 text-sm">
-                    <p className="mr-auto">{t("deleteQuestion")}</p>
-                    <button className="min-h-11 rounded-lg px-2 font-semibold underline underline-offset-4" onClick={() => setAskDelete(undefined)} type="button">{t("keepSlot")}</button>
-                    <button className="min-h-11 rounded-lg bg-[#842f22] px-3 font-semibold text-white" onClick={() => remove(slot)} type="button">{t("confirmDelete")}</button>
+          {visible.map((appointment) => (
+            <li className="py-4 first:pt-0 last:pb-0" key={appointment.slotId}>
+              <AppointmentSummary appointment={appointment} />
+              <div className="mt-3">
+                {appointment.reservation ? <ReservationButtons reservation={appointment.reservation} onAction={actions.request} /> : (
+                  <div className="flex flex-wrap gap-2">
+                    <button className={`${buttonStyles("secondary")} gap-1.5`} onClick={() => edit(appointment)} type="button"><Pencil aria-hidden="true" size={15} />{t("edit")}</button>
+                    <button aria-expanded={askDelete === appointment.slotId} className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#842f22] hover:bg-[#f8e6df]" onClick={() => setAskDelete(askDelete === appointment.slotId ? undefined : appointment.slotId)} type="button"><Trash2 aria-hidden="true" size={15} />{t("delete")}</button>
                   </div>
                 )}
-              </li>
-            );
-          })}
+              </div>
+              {askDelete === appointment.slotId && appointment.status === "available" && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#f8e6df] px-3 py-2 text-sm">
+                  <p className="mr-auto">{t("deleteQuestion")}</p>
+                  <button className={buttonStyles("secondary")} onClick={() => setAskDelete(undefined)} type="button">{t("keepSlot")}</button>
+                  <button className="min-h-12 rounded-full bg-[#842f22] px-4 font-semibold text-white" onClick={() => remove(appointment)} type="button">{t("confirmDelete")}</button>
+                </div>
+              )}
+            </li>
+          ))}
         </ul>
       </section>
+      {actions.dialog}
     </div>
   );
 }

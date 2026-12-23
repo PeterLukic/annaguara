@@ -4,23 +4,32 @@ import {ChevronLeft, ChevronRight} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useId, useState} from "react";
 
-import {calendarDate, dayKey} from "@/lib/demo/data";
+import {appointmentStatuses, calendarDate, dayKey, type AppointmentStatus} from "@/lib/demo/data";
 
 type Props = {
   today: string;
   date: string;
   onSelect: (date: string) => void;
   availableDates: ReadonlySet<string>;
-  occupiedDates?: ReadonlySet<string>;
+  dayStatuses?: ReadonlyMap<string, ReadonlySet<AppointmentStatus>>;
   firstDate?: string;
   lastDate?: string;
 };
 
-export function DemoCalendar({today, date, onSelect, availableDates, occupiedDates, firstDate, lastDate}: Props) {
+const dots: Record<AppointmentStatus, string> = {
+  available: "bg-[#50764a]", pending: "bg-[#b57b21]", booked: "bg-[#a13c30]",
+};
+
+export function DemoCalendar({today, date, onSelect, availableDates, dayStatuses, firstDate, lastDate}: Props) {
   const locale = useLocale();
   const t = useTranslations("Demo");
+  const admin = useTranslations("AdminDemo");
   const labelId = useId();
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(() => {
+    const selected = date ? calendarDate(date) : calendarDate(today);
+    const base = calendarDate(today);
+    return (selected.getUTCFullYear() - base.getUTCFullYear()) * 12 + selected.getUTCMonth() - base.getUTCMonth();
+  });
   const base = calendarDate(today);
   const year = base.getUTCFullYear();
   const month = base.getUTCMonth() + offset;
@@ -51,33 +60,38 @@ export function DemoCalendar({today, date, onSelect, availableDates, occupiedDat
           const day = new Date(Date.UTC(year, month, index + 1));
           const key = dayKey(day);
           const available = availableDates.has(key);
-          const occupied = occupiedDates?.has(key) ?? false;
-          const marked = available || occupied;
+          const statuses = appointmentStatuses.filter((status) => dayStatuses?.get(key)?.has(status));
           const selected = date === key;
           // A bounded calendar shows only bookable dates as actionable.
-          const disabled = Boolean(firstDate && !marked);
+          const disabled = Boolean(firstDate && !available);
           const tone = selected
             ? "bg-[#493426] text-white"
-            : available
+            : available && !dayStatuses
               ? "bg-[#f3e5d2] font-semibold hover:bg-[#eddbc2]"
-              : occupied ? "bg-[#f4dfb9] font-semibold text-[#6d491f] hover:bg-[#ecd29f]" : "hover:bg-[#f3e5d2]";
+              : "hover:bg-[#f3e5d2]";
 
           return (
             <button
               aria-current={key === today ? "date" : undefined}
-              aria-label={available ? t("availableDay", {date: fullDate.format(day)}) : occupied ? t("occupiedDay", {date: fullDate.format(day)}) : fullDate.format(day)}
+              aria-label={dayStatuses ? [fullDate.format(day), ...statuses.map((status) => admin(`appointment_${status}`))].join(", ") : available ? t("availableDay", {date: fullDate.format(day)}) : fullDate.format(day)}
               aria-pressed={selected}
-              className={`min-h-10 rounded-lg text-sm transition-colors disabled:bg-transparent disabled:text-[#78675b] ${tone}`}
+              className={`min-h-10 rounded-lg text-sm transition-colors disabled:bg-transparent disabled:text-[#78675b] ${tone} ${dayStatuses ? "flex flex-col items-center justify-center gap-1 py-1" : ""}`}
               disabled={disabled}
               key={key}
               onClick={() => onSelect(key)}
               type="button"
             >
               {index + 1}
+              {dayStatuses && <span aria-hidden="true" className="flex h-2 items-center gap-0.5">
+                {statuses.map((status) => <span className={`size-2 rounded-full ${dots[status]} ${selected ? "ring-1 ring-white" : ""}`} key={status} />)}
+              </span>}
             </button>
           );
         })}
       </div>
+      {dayStatuses && <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#493426]/12 pt-3 text-xs">
+        {appointmentStatuses.map((status) => <span className="inline-flex items-center gap-1.5" key={status}><span aria-hidden="true" className={`size-2 rounded-full ${dots[status]}`} />{admin(`appointment_${status}`)}</span>)}
+      </div>}
     </section>
   );
 }

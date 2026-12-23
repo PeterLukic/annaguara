@@ -2,16 +2,18 @@
 
 import {ImagePlus} from "lucide-react";
 import Image from "next/image";
-import {useTranslations} from "next-intl";
+import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState, type FormEvent} from "react";
 
 import {buttonStyles} from "@/components/ui/button-styles";
+import {useDemo} from "@/components/demo/demo-provider";
 import {SelectField} from "@/components/ui/select-field";
 import {
   catalogImageTypes, parseCatalogDuration, parseCatalogPrice, readCatalogImagePreview, type CatalogImageError,
 } from "@/lib/demo/catalog-fields";
 import {serviceTextFields, serviceTextLimits, validateServiceDraft, type ServiceField} from "@/lib/demo/service-validation";
 import type {DemoService, ServiceDraft} from "@/lib/demo/services";
+import {appointmentRange, displayDate, type AppointmentConflict} from "@/lib/demo/data";
 
 const languages = {sl: "Slovenščina", en: "English"} as const;
 const emptyText = {sl: "", en: ""};
@@ -23,6 +25,8 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   onCancel: () => void;
 }) {
   const t = useTranslations("ServiceManagement");
+  const locale = useLocale();
+  const {checkServiceDuration} = useDemo();
   const [copy, setCopy] = useState({
     name: service?.name ?? emptyText,
     shortDescription: service?.shortDescription ?? emptyText,
@@ -35,7 +39,7 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   const [image, setImage] = useState(service?.image ?? "");
   const [reading, setReading] = useState(false);
   const [imageError, setImageError] = useState<CatalogImageError>();
-  const [saveFailure, setSaveFailure] = useState<{catalogRejected: boolean}>();
+  const [saveFailure, setSaveFailure] = useState<{catalogRejected: boolean; conflict?: AppointmentConflict}>();
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const formError = useRef<HTMLParagraphElement>(null);
@@ -80,14 +84,24 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (reading) return;
-    if (invalid || !onSave(draft)) setSaveFailure({catalogRejected: !invalid});
+    if (invalid) {
+      setSaveFailure({catalogRejected: false});
+      return;
+    }
+    const conflict = service && draft.duration !== service.duration ? checkServiceDuration(service.id, draft.duration) : undefined;
+    if (conflict || !onSave(draft)) setSaveFailure({catalogRejected: true, conflict});
   }
+
+  const conflict = saveFailure?.conflict?.appointment;
 
   return (
     <form aria-labelledby="service-editor-title" className="demo-panel space-y-5" noValidate onSubmit={save} ref={form}>
       <h2 className="font-serif text-2xl" id="service-editor-title" ref={title} tabIndex={-1}>{t(service ? "edit" : "add")}</h2>
       <p className="text-sm text-[#68584d]">{t("requiredFields")}</p>
-      {showFormError && <p className="rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]" ref={formError} role="alert" tabIndex={-1}>{t("saveError")}</p>}
+      {showFormError && <p className="rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]" ref={formError} role="alert" tabIndex={-1}>{conflict ? t("durationConflict", {
+        service: conflict.serviceName[locale === "sl" ? "sl" : "en"],
+        date: displayDate(conflict.date, locale), range: appointmentRange(conflict, locale),
+      }) : t("saveError")}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {(["sl", "en"] as const).map((language) => (
           <fieldset className="min-w-0 space-y-3 rounded-xl border border-[#493426]/12 p-4" key={language}>

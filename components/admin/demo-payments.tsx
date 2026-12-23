@@ -25,7 +25,7 @@ function StatusBadge({status}: {status: PaymentStatus}) {
 }
 
 export function DemoPayments() {
-  const {records, reservations, services, updateStatus} = useDemo();
+  const {records, reservations, updateStatus} = useDemo();
   const t = useTranslations("Payments");
   const locale = useLocale();
   const [method, setMethod] = useState("");
@@ -49,7 +49,7 @@ export function DemoPayments() {
   const headers = ["bookingReference", "customer", "service", "appointmentDate", "amount", "method", "status", "actions"] as const;
 
   function serviceName(payment: DemoPayment) {
-    return (services.find((service) => service.id === payment.serviceId)?.name ?? payment.serviceName)[locale === "sl" ? "sl" : "en"];
+    return payment.serviceName[locale === "sl" ? "sl" : "en"];
   }
 
   function rowValues(payment: DemoPayment) {
@@ -144,12 +144,12 @@ export function DemoPayments() {
         )}
       </section>
 
-      {record && <PaymentDetails key={record.reference} onClose={() => setSelected(undefined)} onStatus={(next) => updateStatus(record.reference, next)} payment={record} serviceName={serviceName(record)} />}
+      {record && <PaymentDetails key={record.reference} onClose={() => setSelected(undefined)} onStatus={(next) => updateStatus(record.reference, next)} payment={record} serviceName={serviceName(record)} closedReservation={reservations.some((item) => item.reference === record.reference && (item.status === "cancelled" || item.status === "rejected"))} />}
     </div>
   );
 }
 
-function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: DemoPayment; serviceName: string; onClose: () => void; onStatus: (status: PaymentStatus) => boolean}) {
+function PaymentDetails({payment, serviceName, closedReservation, onClose, onStatus}: {payment: DemoPayment; serviceName: string; closedReservation: boolean; onClose: () => void; onStatus: (status: PaymentStatus) => boolean}) {
   const t = useTranslations("Payments");
   const locale = useLocale();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -219,7 +219,7 @@ function PaymentDetails({payment, serviceName, onClose, onStatus}: {payment: Dem
             const choice = paymentStatuses.find((item) => item === event.target.value);
             if (choice) {setStatus(choice); setConfirmRefund(false); setFeedback(undefined);}
           }} value={status}>
-            {paymentStatuses.filter((item) => payment.status === "refunded" ? item === "refunded" : item !== "refunded").map((item) => <option key={item} value={item}>{t(item)}</option>)}
+            {paymentStatuses.filter((item) => closedReservation || payment.status === "refunded" || payment.status === "paid" ? item === payment.status : item !== "refunded").map((item) => <option key={item} value={item}>{t(item)}</option>)}
           </SelectField>
         </label>
         <div className="flex flex-wrap gap-2">

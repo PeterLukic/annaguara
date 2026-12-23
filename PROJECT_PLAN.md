@@ -39,7 +39,7 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   Preview JPEG, PNG, and WebP service photos locally in memory.
 - [x] Share the service catalog across the public cards, booking, and administration during
   client-side navigation. Only active services appear in the public catalog and new bookings.
-- [x] Block deletion when an active reservation or existing admin slot references the service.
+- [x] Block deletion when an active reservation or upcoming appointment references the service.
   Use the current service price for new bookings and keep the original price on existing payment records.
 - [x] Reset the example catalog, photos, and administrative changes on a full page load.
 - [x] Let the owner add, edit, and delete example slots. Changes appear in the admin
@@ -63,6 +63,25 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 - [x] Add a fictional payments ledger with metrics, filters, status changes, payment/refund history,
   terminal refunds, and a simulated full-refund path when a paid reservation is cancelled. Exclude
   unpaid rejected or cancelled reservations from outstanding-payment totals.
+- [x] Rename admin availability to Appointments (Termini) while retaining the existing route.
+  Derive available, pending and booked rows and counters from the shared schedule, with date filtering,
+  start/end times, duration and status-specific actions.
+- [x] Split reservation management into active (upcoming or ongoing) and historical (past, rejected
+  or cancelled) records. Preserve original service name, duration, price, payment reference and histories.
+- [x] Offer release or removal of the source appointment when rejecting or cancelling a reservation.
+  Apply the reservation transition, slot disposition and any simulated full refund together.
+  Release requires an existing, future, conflict-free appointment. A failed release keeps it unavailable.
+- [x] Validate single-practitioner appointment intervals across all services in the provider for
+  creation, editing, service duration changes and final booking. Allow adjacent intervals, reject
+  overlapping intervals, and distinguish an available duplicate from an occupied appointment.
+- [x] Resolve start times in Europe/Ljubljana, refresh the shared clock, exclude expired slots, and
+  recheck availability and time at submission. Use actual elapsed service duration, including
+  overnight appointments. Invalid spring-forward times are rejected and ambiguous fall-back times
+  use the earlier occurrence in this prototype.
+- [x] Show multiple calendar status indicators per day with a legend, chronological appointment
+  details and date-preserving navigation to the appointment editor. Count available upcoming
+  appointments, active pending reservations, upcoming confirmed reservations and active services
+  on the dashboard.
 - [x] Add shared in-memory settings to enable or disable each payment method and edit the
   bilingual cancellation and refund policy. Refreshing restores the defaults.
 - [x] Provide a manual walkthrough for the owner.

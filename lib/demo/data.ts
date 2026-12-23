@@ -9,9 +9,11 @@ export type ReservationStatusHistoryEntry = {
   changedAt: string;
 };
 export type DemoReservation = ReservationSelection & {
+  slotId: string;
   reference: string;
   serviceName: ServiceText;
   priceCents: number;
+  duration: number;
   status: ReservationStatus;
   history: ReservationStatusHistoryEntry[];
 };
@@ -23,12 +25,16 @@ export function seedDemoReservations(today: string): DemoReservation[] {
     {reference: "C", days: 7, time: "09:30", service: seedServices[2], status: "confirmed"},
     {reference: "D", days: 9, time: "14:00", service: seedServices[1], status: "rejected"},
     {reference: "E", days: 10, time: "12:30", service: seedServices[3], status: "cancelled"},
+    {reference: "F", days: -2, time: "11:00", service: seedServices[0], status: "confirmed"},
   ] as const;
 
   return examples.map(({reference, days, time, service, status}) => ({
     reference, date: addDays(today, days), time, serviceId: service.id,
-    serviceName: service.name, priceCents: service.priceCents, status,
-    history: [{status, changedAt: `${today}T08:00:00.000Z`}],
+    slotId: `example-reservation-${reference}`,
+    serviceName: service.name, priceCents: service.priceCents, duration: service.duration, status,
+    history: status === "rejected" || status === "cancelled"
+      ? [{status: status === "rejected" ? "pending" : "confirmed", changedAt: `${addDays(today, -3)}T08:00:00.000Z`}, {status, changedAt: `${today}T08:00:00.000Z`}]
+      : [{status, changedAt: `${addDays(today, -3)}T08:00:00.000Z`}],
   }));
 }
 
@@ -44,23 +50,109 @@ export function sampleTimesFor(serviceId: string) {
 }
 
 export type DemoSlot = {id: string; date: string; time: string; serviceId: string};
+export const appointmentStatuses = ["available", "pending", "booked"] as const;
+export type AppointmentStatus = (typeof appointmentStatuses)[number];
+export type Appointment = ReservationSelection & {
+  slotId: string;
+  serviceName: ServiceText;
+  duration: number;
+  status: AppointmentStatus;
+  reservation?: DemoReservation;
+};
+type AppointmentTime = Pick<Appointment, "date" | "time" | "duration">;
+
+const businessClock = new Intl.DateTimeFormat("en-CA", {
+  timeZone: BUSINESS_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+function localDateTime(now: number) {
+  const parts = businessClock.formatToParts(now);
+  const part = (key: string) => parts.find((value) => value.type === key)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
+}
+
+export function validDateKey(date: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) && dayKey(calendarDate(date)) === date;
+}
+
+// Resolve a Ljubljana wall-clock time to an instant, including daylight-saving changes.
+// Nonexistent times are invalid; an ambiguous autumn time uses its earlier occurrence.
+export function appointmentStart({date, time}: Pick<AppointmentTime, "date" | "time">) {
+  if (!validDateKey(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return NaN;
+  const local = `${date}T${time}`;
+  const wall = Date.parse(`${local}Z`);
+  const candidates = [-86400000, 86400000].map((shift) => {
+    const probe = wall + shift;
+    const offset = Date.parse(`${localDateTime(probe)}Z`) - probe;
+    return wall - offset;
+  }).filter((candidate) => localDateTime(candidate) === local);
+  return candidates.length ? Math.min(...candidates) : NaN;
+}
+
+export function appointmentEnd(item: AppointmentTime) {
+  return appointmentStart(item) + item.duration * 60000;
+}
+
+export function appointmentRange(item: AppointmentTime, locale: string) {
+  const end = localDateTime(appointmentEnd(item));
+  const endDate = end.slice(0, 10);
+  const endTime = end.slice(11);
+  return `${item.time}–${endDate === item.date ? endTime : `${displayDate(endDate, locale)} ${endTime}`}`;
+}
+
+export function overlaps(a: AppointmentTime, b: AppointmentTime) {
+  return appointmentStart(a) < appointmentEnd(b) && appointmentEnd(a) > appointmentStart(b);
+}
 
 export function reservationBlocksSlot(reservation: DemoReservation) {
   return reservation.status === "pending" || reservation.status === "confirmed";
 }
 
-export function blockingReservationForSlot(reservations: DemoReservation[], slot: Pick<DemoSlot, "date" | "time">) {
-  return reservations.find((reservation) => (
-    reservation.date === slot.date && reservation.time === slot.time && reservationBlocksSlot(reservation)
-  ));
+export function isActiveReservation(reservation: DemoReservation, now: number) {
+  return reservationBlocksSlot(reservation) && appointmentEnd(reservation) > now;
 }
 
-export function availableDemoSlots(slots: DemoSlot[], reservations: DemoReservation[], today: string, serviceId?: string) {
-  return slots.filter((slot) => (
-    slot.date >= today
-    && (!serviceId || slot.serviceId === serviceId)
-    && !blockingReservationForSlot(reservations, slot)
-  ));
+export function blockingReservationForSlot(reservations: DemoReservation[], slot: DemoSlot, now: number) {
+  return reservations.find((reservation) => reservation.slotId === slot.id && isActiveReservation(reservation, now));
+}
+
+export function deriveAppointments(slots: DemoSlot[], reservations: DemoReservation[], services: DemoService[], now: number): Appointment[] {
+  const booked: Appointment[] = reservations.filter((item) => isActiveReservation(item, now)).map((reservation) => ({
+    ...reservation, status: reservation.status === "pending" ? "pending" : "booked", reservation,
+  }));
+  const available: Appointment[] = slots.flatMap((slot) => {
+    const service = services.find((item) => item.id === slot.serviceId);
+    const start = appointmentStart(slot);
+    if (!service || !Number.isFinite(start) || start <= now || booked.some((item) => item.slotId === slot.id)) return [];
+    return [{...slot, slotId: slot.id, serviceName: service.name, duration: service.duration, status: "available"}];
+  });
+  return [...booked, ...available].sort((a, b) => appointmentStart(a) - appointmentStart(b));
+}
+
+export type AppointmentConflict = {kind: "duplicate" | "overlap"; appointment: Appointment};
+
+export function findAppointmentConflict(candidate: AppointmentTime, appointments: Appointment[], excludeSlotId?: string): AppointmentConflict | undefined {
+  const others = appointments.filter((item) => item.slotId !== excludeSlotId);
+  const identical = others.find((item) => item.date === candidate.date && item.time === candidate.time);
+  if (identical) return {kind: "duplicate", appointment: identical};
+  const overlapping = others.find((item) => overlaps(candidate, item));
+  if (overlapping) return {kind: "overlap", appointment: overlapping};
+}
+
+export function serviceDurationConflict(serviceId: string, duration: number, appointments: Appointment[]) {
+  // Check available slots using their proposed duration; occupied slots retain the reservation snapshot.
+  const updated = appointments.map((item) => item.serviceId === serviceId && item.status === "available"
+    ? {...item, duration} : item);
+  for (const item of updated) {
+    if (item.serviceId !== serviceId || item.status !== "available") continue;
+    const conflict = findAppointmentConflict(item, updated, item.slotId);
+    if (conflict) return conflict;
+  }
+}
+
+export function availableDemoSlots(appointments: Appointment[], serviceId: string) {
+  return appointments.filter((item) => item.status === "available" && item.serviceId === serviceId);
 }
 
 // Date keys represent calendar days in Ljubljana. UTC methods do date-only arithmetic.
@@ -112,15 +204,23 @@ export function demoSlotsFor(today: string, service: DemoService) {
 }
 
 export function initialAdminSlots(today: string) {
-  const reservationSlots = seedDemoReservations(today).map((reservation) => ({
-    id: `example-reservation-${reservation.reference}`,
+  const reservationSlots = seedDemoReservations(today).filter((reservation) => reservation.date >= today).map((reservation) => ({
+    id: reservation.slotId,
     date: reservation.date,
     time: reservation.time,
     serviceId: reservation.serviceId,
   }));
-  const availableSlots = seedServices.flatMap((service, index) => demoSlotsFor(today, service).slice(index * 2, index * 2 + 3));
-
-  return [...reservationSlots, ...availableSlots].filter((slot, index, entries) => (
-    entries.findIndex((entry) => entry.date === slot.date && entry.time === slot.time) === index
-  ));
+  const result = [...reservationSlots];
+  for (const service of seedServices) {
+    let added = 0;
+    for (const slot of demoSlotsFor(today, service)) {
+      if (result.some((existing) => overlaps(
+        {...slot, duration: service.duration},
+        {...existing, duration: seedServices.find((item) => item.id === existing.serviceId)!.duration},
+      ))) continue;
+      result.push(slot);
+      if (++added === 3) break;
+    }
+  }
+  return result;
 }
