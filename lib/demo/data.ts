@@ -38,6 +38,7 @@ export function seedDemoReservations(today: string): DemoReservation[] {
     {reference: "I", slot: "G", days: 3, time: "10:00", service: children, status: "confirmed", count: 4},
     {reference: "J", slot: "C", days: 7, time: "09:30", service: growth, status: "pending", count: 6},
     {reference: "K", slot: "K", days: 5, time: "18:00", service: meditation, status: "pending", count: 3},
+    {reference: "L", slot: "L", days: -1, time: "14:00", service: individual, status: "confirmed", count: 1},
   ] as const;
 
   return examples.map(({reference, slot, days, time, service, status, count}) => ({

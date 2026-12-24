@@ -203,7 +203,7 @@ Use an otherwise empty future date for each example, in the same locale and tab.
 
 - [ ] Open the Reject dialog for the only active reservation on a slot. Verify the service, reference, date/time range, participant count, payment status and two radio options, with release selected by default. Close the dialog once and check that nothing changed. Confirm rejection with release selected, then verify the original appointment is available exactly once, the reservation is in history and no outstanding payment is counted.
 - [ ] Reject a different pending reservation with Remove selected. Verify the appointment disappears from Appointments, public booking and Calendar while the reservation stays in history. Create a new appointment at the removed time; it is accepted when no other appointment overlaps.
-- [ ] Confirm a pay-at-appointment reservation, then cancel it with release selected. Verify the original appointment returns and the payment remains Unpaid but is excluded from outstanding totals. Cancel another booked appointment with Remove selected and verify it disappears without deleting the reservation or payment.
+- [ ] Confirm a pay-at-appointment reservation, then cancel it with release selected. Verify the appointment returns, the unpaid payment becomes Cancelled and the outstanding balance falls to zero. Cancel another booked appointment with Remove selected and verify it disappears without deleting the reservation or payment history.
 - [ ] Book a paid card appointment and cancel it. Verify the dialog displays the full simulated refund amount. Confirm with either disposition and check that the reservation is Cancelled, the payment is Refunded, received and refunded amounts are preserved, and revenue decreases once. Try a repeated cancellation or refund; neither is possible. Repeat the other disposition with a fresh card booking.
 - [ ] Cancel an ongoing appointment with release selected. Its start is in the past, so the slot is not restored. Verify the feedback and history. After a successful release, delete that appointment (cancel the deletion once, then confirm). The historical reservation remains and its slot does not return.
 - [ ] Create a service with just one future appointment and book it. Increase the service duration while preserving the original occupied interval, then add an adjacent future appointment at the original end (choose a different service). If releasing the original would overlap using the new duration, verify cancellation or rejection preserves history but leaves the conflicting source appointment unavailable.
@@ -226,17 +226,77 @@ Use an otherwise empty future date for each example, in the same locale and tab.
 
 - [ ] Open `/sl/admin/payments` and `/en/admin/payments`. Check the example totals and try method, status, and exact appointment-date filters, including a combination with no results.
 - [ ] After a priced booking preview, use the public footer to go back to Administration in the same language and tab. Find its demo reference in Payments. Confirm that its customer label is fictional and the form details are absent.
-- [ ] Verify the method filter offers only card and payment at the appointment. Change a pending
-  card example to Paid in its details dialog and check the totals. Check that the status filter
-  includes Pending, Paid, Unpaid, Refunded, and Cancelled, with no partial-payment status.
-- [ ] On a paid example, open the refund confirmation. Cancel once, then simulate the refund. Check the Refunded status, confirm the refund amount equals the example amount received, and open the payment/refund history. Verify the refunded payment is terminal and a duplicate refund or reopen action is unavailable.
-- [ ] For an unpaid reservation, note the outstanding count, then reject or cancel the reservation. Verify the payment record and its independent Unpaid status remain in history while the outstanding count decreases.
+- [ ] Verify the method filter offers card and payment at the appointment, and the status filter includes
+  Pending, Paid, Unpaid, Refunded and Cancelled. Check that Clear filters restores all records.
+  Filters affect the list only. The six totals always describe the entire appointment ledger.
 - [ ] In Settings, disable each method separately and check the effect using **Open booking preview**
   in the same tab and language. Confirm that settings has only the two method toggles.
 - [ ] Enter sample cancellation and refund policy text in both languages and verify that it appears
   in the booking review. Confirm there are no amount, percentage, or payment-plan settings.
 - [ ] Turn off all methods and verify a priced booking stops at the payment step with an explanation. Restore defaults to reset settings. Refresh to also reset the example payment records.
 - [ ] On a phone, check that the payment cards and detail dialog fit on screen. Tab through methods and admin controls on a desktop and try closing the payment dialog with Escape.
+
+### Appointment payment lifecycle
+
+Use the same tab and locale for each sequence. Refresh to restore the seed data between independent
+checks. All actions are simulated. The initial 17 payments should show €420 net received, €215
+outstanding, €90 refunded, seven paid, five unpaid and one pending card payment. Two refunded and
+two cancelled payments remain in the ledger. Unpaid on-site bookings awaiting approval contribute
+to outstanding balances, but collection requires confirmation of the linked reservation.
+
+1. [ ] Open H in Payments. Verify the prompt to confirm the reservation first and no collection button.
+   Follow **Open reservations**, confirm H and return. Choose **Mark as paid** and confirm €40. Expect Paid,
+   €40 received, €0 outstanding, a new timestamp and no change to the confirmed reservation or occupancy.
+2. [ ] Open L, choose **Mark as paid**, then Cancel. Repeat with Escape. Check status, amounts,
+   history and totals remain unchanged. Keyboard focus should return to the action.
+3. [ ] Confirm receipt on L with rapid clicks. Only one €60 receipt and one Paid history entry can appear.
+   Reopen L and verify the collection action is gone.
+4. [ ] Inspect paid A. Check the green read-only badge and success message. There is no status dropdown,
+   Save status button, way to revert to Unpaid or second collection action.
+5. [ ] Open F, a completed paid visit. Start a refund, cancel once and check nothing changed. Confirm a
+   €60 refund. Check €60 received, €60 refunded, €0 outstanding and unchanged reservation history.
+   Repeat with standalone DEMO-1001. Neither offers reservation cancellation or invented booking details.
+6. [ ] For active G, refund the payment only. Confirm the explanation and amount. Check G is still
+   confirmed, 9/10 places remain occupied and no new balance or unpaid record appears.
+7. [ ] From paid A, choose **Cancel reservation and refund payment**. Try backing out, then confirm
+   with release selected. Check one full refund, a cancelled reservation and one available slot.
+   After a reset, repeat with removal selected and verify that the slot disappears.
+8. [ ] Open E and DEMO-1005. Check full receipt and refund amounts, zero balance and no modification
+   buttons. Try rapid confirmation of another refund and verify only one refund entry and one deduction.
+9. [ ] Confirm B without collecting payment, then cancel the reservation. Verify a €45 Cancelled
+   payment with the original Unpaid entry, zero received, zero refunded and zero outstanding.
+10. [ ] Reject H while pending. Verify payment history changes from Unpaid to Cancelled, two places
+    are released and no refund occurs. Seeded rejected D should already follow the same rule.
+11. [ ] Inspect D, DEMO-1006 and a newly cancelled unpaid reservation. Check the grey cancellation
+    message and absence of collection, refund or reopen actions.
+12. [ ] Open DEMO-1002. Verify the amber waiting-for-card message, no collection or status controls
+    and no outstanding amount. A new successful simulated card booking still creates one Paid payment
+    and one Confirmed reservation. Production card status will depend on verified Stripe events.
+13. [ ] Expand history for E and for a newly collected and refunded payment. Check chronological receipt
+    and refund times, their own CET/CEST labels, and agreement with payment history in Reservation details.
+14. [ ] Inspect G. Expect three participants, €20 each, €60 total and a single payment. Check its
+    reference, original service name, date, time range, payment method and reservation status.
+15. [ ] Inspect C. Verify nine participants and €50 for the whole booking. The amount must stay €50
+    regardless of the number of participants.
+16. [ ] With fresh data, refund G only. Net received should fall from €420 to €360 and total refunded
+    should rise from €90 to €150. The paid count falls by one. Outstanding stays at €215.
+17. [ ] Reset and cancel B after confirming its reservation without collecting. Outstanding should fall
+    from €215 to €170 and unpaid count from five to four. Revenue, refunds and pending card count stay fixed.
+18. [ ] Verify K has no payment record. Book and confirm another free group reservation. Check that
+    all six metrics and the payment list are unchanged. Meditation purchases also leave these totals alone.
+19. [ ] Cancel G and refund from Payments. The dialog explains why removal is unavailable. Verify
+    6/10 places remain occupied, H and I retain their statuses and amounts, and only G is refunded.
+20. [ ] Repeat in Slovenian and English. Check titles, amount formatting, status badges, confirmation
+    questions, success messages, history and the simulation notice.
+21. [ ] On a narrow phone, inspect payment details and both confirmation dialogs. Verify wrapping,
+    touch targets and scrolling. On desktop use Tab, Shift+Tab, Enter and Escape. Check focus returns
+    appropriately when a changed payment disappears from a filtered list.
+22. [ ] Edit the children's workshop price, name and pricing mode. Reopen G and check its original
+    €20 unit price, €60 total and original name. Its full refund must still be €60.
+23. [ ] Open L, a confirmed visit from yesterday. Collect the original €60 and verify the reservation
+    stays in history. A refund is available after collection, but reservation cancellation is unavailable.
+24. [ ] Refund G only, then cancel G in Reservations. Check the already-refunded notice, exactly one
+    refund in history, no second revenue deduction and a single release of three places.
 
 ## Project checks
 

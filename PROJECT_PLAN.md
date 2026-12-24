@@ -60,9 +60,8 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   confirmation to payment settlement.
 - [x] Add pending counts and quick confirmation to the dashboard. Distinguish pending, confirmed,
   and available appointments in the admin calendar and retain closed reservations in history.
-- [x] Add a fictional payments ledger with metrics, filters, status changes, payment/refund history,
-  terminal refunds, and a simulated full-refund path when a paid reservation is cancelled. Exclude
-  unpaid rejected or cancelled reservations from outstanding-payment totals.
+- [x] Add an appointment ledger with method, status and date filters, original pricing,
+  timestamped history, and confirmed actions for collection and full refunds.
 - [x] Rename admin availability to Appointments (Termini) while retaining the existing route.
   Show one row per slot with date filtering, start/end times, duration and status-specific actions.
 - [x] Split reservation management into active (upcoming or ongoing) and historical (past, rejected
@@ -118,6 +117,26 @@ integration using the existing dormant email adapter or its approved replacement
   Dashboard appointment and active reservation counts include ongoing visits. Publicly bookable
   appointments and remaining places exclude ongoing visits and inactive services.
 - [ ] Complete the 25 manual capacity checks in both languages and review touch layouts with the owner.
+
+### Appointment payment management
+
+- [x] Show a read-only payment badge, original total, received, refunded and outstanding amounts.
+  Use the linked reservation's original participant count, pricing mode, unit price, duration and
+  service name. Standalone records show only the information stored on the payment.
+- [x] Confirm full on-site receipt once. A linked reservation must be confirmed, even when the visit
+  has ended. Recording receipt leaves the reservation unchanged. Unlinked on-site examples can
+  also be settled. Pending card payments have no manual collection action.
+- [x] Require confirmation of the original full amount for refunds. A payment-only refund preserves
+  the reservation, capacity and history without creating a debt. For active confirmed visits, a
+  separate option opens the existing cancellation dialog with the full refund and slot choices.
+- [x] Close unpaid and uncollected pending payments when a reservation is rejected or cancelled.
+  Refund paid records once, leave terminal payments unchanged, and commit payment, reservation
+  and slot changes together. Free reservations have no ledger record.
+- [x] Calculate net receipts as received cents less refunded cents. Outstanding includes unpaid
+  on-site balances while approval is pending, but collection is locked until approval. Exclude
+  rejected and cancelled reservations, cancelled and refunded payments, and pending cards.
+  Count each payment once regardless of group size. Keep digital meditation sales separate.
+- [ ] Complete the 24 bilingual appointment payment checks in the manual walkthrough.
 
 ## Meditation module roadmap
 
@@ -181,6 +200,8 @@ integration using the existing dormant email adapter or its approved replacement
 
 ## Future production payments (deferred)
 
+- [ ] Make verified Stripe events authoritative for production card payment status. The prototype's
+  successful card simulation and local history are only for owner review.
 - [ ] Record reservations, versioned prices, payment attempts, refunds, and reconciliation
   events in Supabase PostgreSQL with an auditable history.
 - [ ] Create Stripe Checkout sessions on the server. Validate the payable amount and currency against

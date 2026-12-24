@@ -5,15 +5,15 @@ import {createContext, useContext, useRef, useState, useSyncExternalStore, type 
 import {bookingPrice, validCapacity, validParticipantCount} from "@/lib/demo/capacity";
 import {
   activeReservationsForSlot, appointmentStart, deriveAppointments, findAppointmentConflict, initialAdminSlots,
-  isActiveReservation, reservationBlocksSlot, seedDemoReservations, serviceDurationConflict, todayInLjubljana,
+  isActiveReservation, seedDemoReservations, serviceDurationConflict, todayInLjubljana,
   type Appointment, type AppointmentConflict, type DemoReservation, type DemoSlot, type ReservationSelection, type ReservationStatus,
 } from "@/lib/demo/data";
 import {meditationCheckoutSchema, type MeditationSale} from "@/lib/demo/meditation-sales";
 import {meditationTextFields, validateMeditationDraft} from "@/lib/demo/meditation-validation";
 import {defaultMeditationCover, demoMeditations} from "@/lib/demo/meditations";
 import {
-  firstDemoPaymentId, initialPaymentSettings, paymentFromBooking, seedDemoPayments, setExampleStatus,
-  type DemoPayment, type PaymentMethod, type PaymentSettings, type PaymentStatus,
+  applyPaymentAction, firstDemoPaymentId, initialPaymentSettings, paymentAfterClosure, paymentFromBooking, seedDemoPayments,
+  type DemoPayment, type PaymentAction, type PaymentMethod, type PaymentSettings,
 } from "@/lib/demo/payments";
 import {defaultServiceImage, serviceTextFields, validateServiceDraft} from "@/lib/demo/service-validation";
 import {initialServices, placeService, type DemoService, type ServiceDraft} from "@/lib/demo/services";
@@ -53,8 +53,8 @@ const DemoContext = createContext<{
   reservations: DemoReservation[];
   records: DemoPayment[];
   addReservation: (selection: ReservationSelection, method: PaymentMethod | null) => DemoReservation | null;
-  updateReservationStatus: (reference: string, status: ReservationStatus, disposition?: SlotDisposition) => ReservationActionResult;
-  updateStatus: (reference: string, status: PaymentStatus) => boolean;
+  updateReservationStatus: (reference: string, status: ReservationStatus, disposition?: SlotDisposition, confirmedRefundCents?: number) => ReservationActionResult;
+  confirmPaymentAction: (reference: string, action: PaymentAction, confirmedAmountCents: number) => boolean;
 } | null>(null);
 
 function assignMeditationPositions(items: Meditation[]) {
@@ -273,7 +273,9 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     return reservation;
   }
 
-  function updateReservationStatus(reference: string, status: ReservationStatus, disposition: SlotDisposition = "release"): ReservationActionResult {
+  function updateReservationStatus(
+    reference: string, status: ReservationStatus, disposition: SlotDisposition = "release", confirmedRefundCents = 0,
+  ): ReservationActionResult {
     const current = bookingsRef.current;
     const reservation = current.reservations.find((item) => item.reference === reference);
     if (!reservation) return {ok: false, reason: "notFound"};
@@ -284,20 +286,22 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     const time = Date.now();
     if (!allowed || !isActiveReservation(reservation, time)) return {ok: false, reason: "invalidTransition"};
 
-    const changedAt = new Date().toISOString();
-    let refunded = false;
-    const nextRecords = current.records.map((payment) => {
-      if (status === "confirmed" || payment.reference !== reference || payment.status !== "paid") return payment;
-      const next = setExampleStatus(payment, "refunded", changedAt);
-      refunded = next !== payment;
-      return next;
-    });
+    const changedAt = new Date(time).toISOString();
     const nextReservation: DemoReservation = {
       ...reservation,
       status,
       history: [...reservation.history, {status, changedAt}],
     };
     const nextReservations = current.reservations.map((item) => item.reference === reference ? nextReservation : item);
+    let nextRecords = current.records;
+    let refunded = false;
+    if (status !== "confirmed" && reservation.totalPriceCents > 0) {
+      const payment = current.records.find((item) => item.reference === reference);
+      const next = payment && paymentAfterClosure(payment, nextReservation, confirmedRefundCents, changedAt);
+      if (!next) return {ok: false, reason: "invalidTransition"};
+      refunded = next !== payment && next.status === "refunded";
+      nextRecords = current.records.map((item) => item === payment ? next : item);
+    }
     let nextSlots = current.slots;
     let outcome: "released" | "removed" | "unavailable" | "retained" | null = null;
     if (status !== "confirmed" && activeReservationsForSlot(nextReservations, reservation.slotId, time).length) {
@@ -324,14 +328,13 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     return {ok: true, status, refunded, disposition: outcome};
   }
 
-  function updateStatus(reference: string, status: PaymentStatus) {
+  function confirmPaymentAction(reference: string, action: PaymentAction, confirmedAmountCents: number) {
     const current = bookingsRef.current;
     const payment = current.records.find((item) => item.reference === reference);
     if (!payment) return false;
     const reservation = current.reservations.find((item) => item.reference === reference);
-    if (reservation && !reservationBlocksSlot(reservation) && status !== "refunded") return false;
-    const next = setExampleStatus(payment, status);
-    if (next === payment) return false;
+    const next = applyPaymentAction(payment, reservation, action, confirmedAmountCents, new Date().toISOString());
+    if (!next) return false;
     commitBookings({
       ...current,
       records: current.records.map((item) => item.reference === reference ? next : item),
@@ -344,7 +347,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
       today, now, services, saveService, checkServiceDuration, removeService, serviceInUse, appointments, saveSlot, removeSlot,
       meditations, saveMeditation, removeMeditation,
       meditationSales, unlockedMeditationIds, purchaseMeditation, refundMeditation,
-      settings, setSettings, reservations, records, addReservation, updateReservationStatus, updateStatus,
+      settings, setSettings, reservations, records, addReservation, updateReservationStatus, confirmPaymentAction,
     }}>
       {children}
     </DemoContext.Provider>

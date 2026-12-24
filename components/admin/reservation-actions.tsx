@@ -4,10 +4,11 @@ import {Check, X} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useId, useRef, useState} from "react";
 
+import {PaymentStatusBadge} from "@/components/admin/payment-status-badge";
 import {useDemo, type SlotDisposition} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {appointmentRange, businessTimestamp, displayDate, type DemoReservation, type ReservationStatus} from "@/lib/demo/data";
-import {euros, type DemoPayment} from "@/lib/demo/payments";
+import {euros, outstandingCents, type DemoPayment} from "@/lib/demo/payments";
 
 const colors: Record<ReservationStatus, string> = {
   pending: "bg-[#f7ebd8] text-[#6d491f]",
@@ -56,11 +57,12 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
     {label: capacity(reservation.participantTerm), value: reservation.participantCount},
     {label: capacity(reservation.pricingMode), value: euros(reservation.unitPriceCents, locale)},
     {label: t("originalPrice"), value: euros(reservation.totalPriceCents, locale)},
-    {label: t("paymentStatus"), value: payment ? p(payment.status) : t(reservation.totalPriceCents === 0 ? "noPaymentNeeded" : "noPaymentRecord")},
+    {label: t("paymentStatus"), value: payment ? <PaymentStatusBadge status={payment.status} /> : t(reservation.totalPriceCents === 0 ? "noPaymentNeeded" : "noPaymentRecord")},
     ...(payment ? [
       {label: t("paymentReference"), value: payment.reference},
       {label: p("received"), value: euros(payment.receivedCents, locale)},
       {label: p("refundedAmount"), value: euros(payment.refundedCents, locale)},
+      {label: p("outstanding"), value: euros(outstandingCents(payment, reservation), locale)},
     ] : []),
   ];
   return (
@@ -88,8 +90,8 @@ export function useReservationActions() {
   const [dialog, setDialog] = useState<{reference: string; action: Exclude<Action, "confirmed">}>();
   const [feedback, setFeedback] = useState<{message: string; error?: boolean}>();
 
-  function apply(reference: string, status: ReservationStatus, disposition?: SlotDisposition) {
-    const result = updateReservationStatus(reference, status, disposition);
+  function apply(reference: string, status: ReservationStatus, disposition?: SlotDisposition, confirmedRefundCents?: number) {
+    const result = updateReservationStatus(reference, status, disposition, confirmedRefundCents);
     if (!result.ok) {
       setFeedback({message: t(result.reason === "notFound" ? "reservationNotFound" : "invalidStatusChange"), error: true});
       return;
@@ -117,8 +119,8 @@ export function useReservationActions() {
       reservation={selected}
       payment={records.find((item) => item.reference === selected.reference)}
       onClose={() => setDialog(undefined)}
-      onConfirm={(disposition) => {
-        if (dialog.action !== "details") apply(selected.reference, dialog.action, disposition);
+      onConfirm={(disposition, confirmedRefundCents) => {
+        if (dialog.action !== "details") apply(selected.reference, dialog.action, disposition, confirmedRefundCents);
         setDialog(undefined);
       }}
     />,
@@ -127,7 +129,7 @@ export function useReservationActions() {
 
 function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
   action: Exclude<Action, "confirmed">; reservation: DemoReservation; payment?: DemoPayment;
-  onClose: () => void; onConfirm: (disposition: SlotDisposition) => void;
+  onClose: () => void; onConfirm: (disposition: SlotDisposition, confirmedRefundCents: number) => void;
 }) {
   const t = useTranslations("AdminDemo");
   const locale = useLocale();
@@ -155,6 +157,8 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
       <ReservationDetails reservation={reservation} payment={payment} showHistory={detailsOnly} />
       {!detailsOnly && <>
         <p className="mt-5 font-semibold">{t(action === "rejected" ? "rejectQuestion" : "cancelQuestion")}</p>
+        {(payment?.status === "unpaid" || payment?.status === "pending") && <p className="mt-2 text-sm text-[#68584d]">{t("voidPaymentNotice")}</p>}
+        {payment?.status === "refunded" && <p className="mt-2 text-sm text-[#68584d]">{t("alreadyRefunded")}</p>}
         {refundable > 0 && <div className="mt-3 rounded-xl bg-[#f7ebd8] px-4 py-3 text-sm leading-6">
           <p className="font-semibold">{t("fullRefundAmount", {amount: euros(refundable, locale)})}</p>
           <p>{t("simulatedRefundNotice")}</p>
@@ -171,7 +175,7 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
         </fieldset>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button className={buttonStyles("secondary")} onClick={close} type="button">{t("keepReservation")}</button>
-          <button className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(shared ? "release" : disposition);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
+          <button className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(shared ? "release" : disposition, refundable);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
         </div>
       </>}
     </dialog>
