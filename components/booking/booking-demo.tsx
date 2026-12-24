@@ -1,16 +1,17 @@
 "use client";
 
-import {CalendarDays, Check, Clock3, Minus, Plus} from "lucide-react";
+import {ArrowRight, CalendarDays, Check, Clock3, Minus, Plus} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 import {z} from "zod";
 
 import {BookingPhoneInput} from "@/components/booking/booking-phone-input";
+import {BookingServiceCards} from "@/components/booking/booking-service-cards";
 import {PaymentOptions, PaymentSummary} from "@/components/booking/payment-preview";
 import {DemoCalendar} from "@/components/demo/calendar";
 import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
-import {SelectField} from "@/components/ui/select-field";
+import {LotusMark} from "@/components/ui/lotus-mark";
 import {Link} from "@/i18n/navigation";
 import {bookingPrice, validParticipantCount} from "@/lib/demo/capacity";
 import {addDays, appointmentRange, appointmentTimeLabel, availableDemoSlots, displayDate, type DemoReservation} from "@/lib/demo/data";
@@ -40,22 +41,28 @@ function detailErrors(details: typeof emptyDetails) {
 }
 
 export function BookingDemo({initialServiceId}: {initialServiceId?: string}) {
-  const {services} = useDemo();
+  const {services, appointments} = useDemo();
   const t = useTranslations("Services");
   const activeServices = services.filter((service) => service.active);
-  const initialService = activeServices.find((service) => service.id === initialServiceId) ?? activeServices[0];
+  const bookableIds = new Set(appointments.filter((slot) => slot.bookable).map((slot) => slot.serviceId));
+  const bookableServices = activeServices.filter((service) => bookableIds.has(service.id));
+  const initialService = activeServices.find((service) => service.id === initialServiceId) ?? bookableServices[0] ?? activeServices[0];
 
   if (!initialService) return <p className="demo-panel mt-7" role="status">{t("noActive")}</p>;
 
-  return <BookingFlow initialService={initialService} key={initialService.id} services={activeServices} />;
+  // Selling the final place must not remount the flow and discard the confirmation.
+  return <BookingFlow initialService={initialService} key={initialServiceId} services={activeServices} bookableServices={bookableServices} />;
 }
 
-function BookingFlow({initialService, services}: {initialService: DemoService; services: DemoService[]}) {
+function BookingFlow({initialService, services, bookableServices}: {
+  initialService: DemoService; services: DemoService[]; bookableServices: DemoService[];
+}) {
   const t = useTranslations("BookingDemo");
   const common = useTranslations("Common");
   const demo = useTranslations("Demo");
   const paymentText = useTranslations("Payments");
   const capacity = useTranslations("Capacity");
+  const serviceText = useTranslations("Services");
   const locale = useLocale();
   const {today, settings, appointments, addReservation} = useDemo();
   const [currentStage, setStage] = useState<Stage>("schedule");
@@ -143,6 +150,11 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
     navigate("complete");
   }
 
+  if (stage === "schedule" && !bookableServices.length) {
+    return <p className="demo-panel mt-7" role="status">{serviceText("noActive")}</p>;
+  }
+
+  const times = slots.filter((slot) => slot.date === date);
   const priceSummary = isFree ? (
     <p className="rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 text-sm sm:p-5">
       {group && <span className="mb-2 flex flex-wrap justify-between gap-2">{paymentText("servicePrice")} <strong>{euros(price, locale)}</strong></span>}
@@ -163,6 +175,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
           <CalendarDays aria-hidden="true" className="mt-0.5 shrink-0" size={17} />
           <span>
             {chosenDate || t("notSelected")}
+            {stage === "schedule" && chosenDate && !chosenAppointment && <span className="mt-1 block font-normal text-[#68584d]">{t("pickTime")}</span>}
             {chosenAppointment && <span className="block tabular-nums">{appointmentRange(chosenAppointment, locale)}</span>}
           </span>
         </dd>
@@ -207,59 +220,70 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
 
         {stage === "schedule" && (
           <div className="space-y-6">
-            <label className="block">
-              <span className="field-label">{t("service")}</span>
-              <SelectField onChange={(event) => {
-                const nextService = services.find((item) => item.id === event.target.value);
-                if (!nextService) return;
-                setServiceId(nextService.id);
-                if (nextService.priceCents === 0) setMethod(null);
-                setDate("");
-                setSlotId("");
-                setQuantity(1);
-              }} value={selectedService?.id ?? ""}>
-                {!selectedService && <option disabled value="">{t("selectService")}</option>}
-                {services.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name[language]} · {demo("minutes", {count: item.duration})}</option>
-                ))}
-              </SelectField>
-            </label>
-            <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(10rem,0.7fr)]">
-              <DemoCalendar
-                availableDates={availableDates}
-                date={date}
-                firstDate={today}
-                lastDate={lastDate}
-                onSelect={(nextDate) => {setDate(nextDate); setSlotId("");}}
-                today={today}
-              />
-              <fieldset className="min-w-0 rounded-2xl bg-[#fff8ee] p-4">
-                <legend className="float-left mb-1 w-full text-sm font-semibold">{t("times")}</legend>
-                <div className="clear-both">
-                  {date ? (
-                    <>
-                      <p className="mb-3 text-sm text-[#68584d]">{chosenDate}</p>
-                      <div className={group ? "grid gap-2" : "grid grid-cols-2 gap-2 md:grid-cols-1"}>
-                        {slots.filter((slot) => slot.date === date).map((slot) => (
-                          <label className="cursor-pointer" key={slot.slotId}>
-                            <input checked={slotId === slot.slotId} className="peer sr-only" name="demo-time" onChange={() => {
-                              setSlotId(slot.slotId);
-                              setQuantity((previous) => Math.min(previous, slot.availablePlaces));
-                            }} type="radio" value={slot.slotId} />
-                            <span className="block rounded-xl border border-[#493426]/20 bg-white px-2 py-2.5 text-center text-sm font-semibold hover:bg-[#f3e5d2] peer-checked:bg-[#493426] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
-                              {group ? appointmentRange(slot, locale) : appointmentTimeLabel(slot)}
-                              {group && <span className="mt-1 block text-xs font-normal">{capacity("remaining", {count: slot.availablePlaces})}</span>}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    </>
-                  ) : <p className="text-sm leading-6 text-[#68584d]">{t("pickDate")}</p>}
-                </div>
-              </fieldset>
-            </div>
-            {!slots.length && <p role="status" className="text-sm text-[#68584d]">{t("noAvailableAppointments")}</p>}
-            <button className={buttonStyles()} disabled={!slotAvailable} onClick={() => navigate("details")} type="button">{t("continue")}</button>
+            <BookingServiceCards services={bookableServices} selectedId={serviceId} onSelect={(nextService) => {
+              setServiceId(nextService.id);
+              if (nextService.priceCents === 0) setMethod(null);
+              setDate("");
+              setSlotId("");
+              setQuantity(1);
+            }} />
+            {slots.length ? (
+              <div className="grid items-start gap-4 border-t border-[#e8d8c7] pt-6 md:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+                <DemoCalendar
+                  key={service.id}
+                  availableDates={availableDates}
+                  date={date}
+                  firstDate={today}
+                  lastDate={lastDate}
+                  onSelect={(nextDate) => {setDate(nextDate); setSlotId("");}}
+                  today={today}
+                />
+                <fieldset className="min-w-0 rounded-[1.25rem] border border-[#e9dac7] bg-[#fffcf7] p-4">
+                  <legend className="float-left flex w-full items-center gap-2 font-serif text-xl leading-tight">
+                    <Clock3 aria-hidden="true" className="shrink-0 text-[#9d6047]" size={19} strokeWidth={1.6} />
+                    {t("times")}
+                  </legend>
+                  <div className="clear-both pt-3">
+                    {!date ? (
+                      <p className="flex items-start gap-2.5 rounded-2xl bg-[#f7ecdc] p-3 text-sm leading-6 text-[#68584d]">
+                        <CalendarDays aria-hidden="true" className="mt-0.5 shrink-0 text-[#895237]" size={19} strokeWidth={1.6} />
+                        {t("pickDate")}
+                      </p>
+                    ) : (
+                      <>
+                        <p aria-live="polite" className="mb-3 text-sm text-[#68584d]">{chosenDate}</p>
+                        {!times.length && <p className="text-sm text-[#68584d]" role="status">{t("chooseDifferentDate")}</p>}
+                        <div className={`grid gap-2 ${group
+                          ? "grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]"
+                          : "grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))]"}`}>
+                          {times.map((slot) => (
+                            <label className="relative min-w-0 cursor-pointer" key={slot.slotId}>
+                              <input checked={slotId === slot.slotId} className="peer sr-only" name="demo-time" onChange={() => {
+                                setSlotId(slot.slotId);
+                                setQuantity((previous) => Math.min(previous, slot.availablePlaces));
+                              }} type="radio" value={slot.slotId} />
+                              <span className={`flex h-full min-h-12 flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center text-sm font-semibold tabular-nums transition-colors duration-200 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#493426] ${slotId === slot.slotId
+                                ? "border-[#593a29] bg-[#593a29] text-white"
+                                : "border-[#ddc6a9] bg-white hover:border-[#ad7558] hover:bg-[#f8ecdc]"}`}>
+                                {group ? appointmentRange(slot, locale) : appointmentTimeLabel(slot)}
+                                {group && <span className="mt-1 text-xs font-normal">{capacity("remaining", {count: slot.availablePlaces})}</span>}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </fieldset>
+              </div>
+            ) : (
+              <p className="break-words rounded-2xl bg-[#f7ecdc] p-4 text-sm text-[#68584d]" role="status">
+                <strong>{service.name[language]}</strong> · {t("noAvailableAppointments")}
+              </p>
+            )}
+            <button className="group inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-[#75452f] px-5 py-3 font-semibold text-white transition-colors duration-200 enabled:hover:bg-[#593a29] disabled:cursor-not-allowed disabled:bg-[#e8ddcf] disabled:text-[#68584d]" disabled={!slotAvailable} onClick={() => navigate("details")} type="button">
+              {t("continueToDetails")}<ArrowRight aria-hidden="true" className="transition-transform motion-safe:group-enabled:group-hover:translate-x-1" size={18} />
+            </button>
           </div>
         )}
 
@@ -380,11 +404,16 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
         )}
       </article>
       {(stage === "schedule" || stage === "details" || stage === "payment") && (
-        <aside className="rounded-[1.75rem] border border-[#493426]/12 bg-[#fffaf3] p-6 lg:sticky lg:top-24">
-          <h2 className="font-serif text-2xl">{t("summary")}</h2>
+        <aside className={stage === "schedule"
+          ? "min-w-0 rounded-[1.75rem] border border-[#ddc6a9] bg-[#f7ecdc] p-5 shadow-[0_8px_24px_rgb(73_52_38/0.04)] lg:sticky lg:top-24 xl:p-6"
+          : "rounded-[1.75rem] border border-[#493426]/12 bg-[#fffaf3] p-6 lg:sticky lg:top-24"}>
+          <h2 className={`font-serif text-2xl ${stage === "schedule" ? "flex items-center justify-between gap-2 border-b border-[#c9a96e]/45 pb-3 leading-tight" : ""}`}>
+            {t("summary")}
+            {stage === "schedule" && <LotusMark className="size-10 shrink-0 text-[#9d6047]" />}
+          </h2>
           {summary}
-          <div aria-live="polite" className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4 text-sm">
-            <span>{paymentText("servicePrice")}</span><strong>{isFree ? common("free") : euros(price, locale)}</strong>
+          <div aria-live="polite" className={`mt-4 flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4 text-sm ${stage === "schedule" ? "items-center font-medium" : ""}`}>
+            <span>{paymentText("servicePrice")}</span><strong className={stage === "schedule" ? "font-serif text-2xl font-normal tabular-nums text-[#79452e]" : undefined}>{isFree ? common("free") : euros(price, locale)}</strong>
           </div>
         </aside>
       )}

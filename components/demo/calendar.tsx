@@ -41,12 +41,16 @@ export function DemoCalendar({today, date, onSelect, availableDates, dayStatuses
   const weekday = new Intl.DateTimeFormat(locale, {weekday: "short", timeZone: "UTC"});
   const fullWeekday = new Intl.DateTimeFormat(locale, {weekday: "long", timeZone: "UTC"});
   const fullDate = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : locale, {dateStyle: "full", timeZone: "UTC"});
-  const navClass = "grid size-10 shrink-0 place-items-center rounded-full border border-[#493426]/18 bg-white text-[#493426] hover:bg-[#f3e5d2] disabled:opacity-35";
+  const navClass = firstDate
+    ? "grid size-10 shrink-0 place-items-center rounded-full border border-[#ddc6a9] bg-[#fffdf9] text-[#75452f] transition-colors enabled:hover:border-[#ad7558] enabled:hover:bg-[#f3e5d2] disabled:opacity-40"
+    : "grid size-10 shrink-0 place-items-center rounded-full border border-[#493426]/18 bg-white text-[#493426] hover:bg-[#f3e5d2] disabled:opacity-35";
   const previousDisabled = Boolean(firstDate && firstDate.slice(0, 7) >= dayKey(start).slice(0, 7));
   const nextDisabled = Boolean(lastDate && lastDate.slice(0, 7) <= dayKey(start).slice(0, 7));
 
   return (
-    <section aria-labelledby={labelId} className="rounded-2xl border border-[#493426]/12 bg-[#fffcf7] p-2.5 sm:p-4">
+    <section aria-labelledby={labelId} className={firstDate
+      ? "min-w-0 rounded-[1.25rem] border border-[#e9dac7] bg-[#fffcf7] p-2.5 sm:p-4"
+      : "rounded-2xl border border-[#493426]/12 bg-[#fffcf7] p-2.5 sm:p-4"}>
       <div className="mb-3 flex items-center justify-between gap-1">
         <button aria-label={t("previousMonth")} className={navClass} disabled={previousDisabled} onClick={() => setOffset(offset - 1)} type="button"><ChevronLeft aria-hidden="true" size={18} /></button>
         <h3 aria-live="polite" className="text-center font-serif text-lg capitalize sm:text-2xl" id={labelId}>{monthLabel}</h3>
@@ -68,7 +72,7 @@ export function DemoCalendar({today, date, onSelect, availableDates, dayStatuses
           const tone = selected
             ? "bg-[#493426] text-white"
             : available && !dayStatuses
-              ? "bg-[#f3e5d2] font-semibold hover:bg-[#eddbc2]"
+              ? "bg-[#f3e5d2] font-semibold text-[#593a29] hover:bg-[#e8cdb5]"
               : "hover:bg-[#f3e5d2]";
 
           return (
@@ -76,7 +80,7 @@ export function DemoCalendar({today, date, onSelect, availableDates, dayStatuses
               aria-current={key === today ? "date" : undefined}
               aria-label={dayStatuses ? [fullDate.format(day), ...statuses.map((status) => admin(`appointment_${status}`))].join(", ") : available ? t("availableDay", {date: fullDate.format(day)}) : fullDate.format(day)}
               aria-pressed={selected}
-              className={`min-h-10 rounded-lg text-sm transition-colors disabled:bg-transparent disabled:text-[#78675b] ${tone} ${dayStatuses ? "flex flex-col items-center justify-center gap-1 py-1" : ""}`}
+              className={`min-h-10 text-sm transition-colors disabled:bg-transparent disabled:text-[#78675b] ${tone} ${dayStatuses ? "flex flex-col items-center justify-center gap-1 rounded-lg py-1" : "rounded-xl tabular-nums duration-200 sm:min-h-11"}`}
               disabled={disabled}
               key={key}
               onClick={() => onSelect(key)}
