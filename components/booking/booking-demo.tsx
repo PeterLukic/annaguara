@@ -1,6 +1,6 @@
 "use client";
 
-import {CalendarDays, Check, Clock3} from "lucide-react";
+import {CalendarDays, Check, Clock3, Minus, Plus} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
 import {z} from "zod";
@@ -12,6 +12,7 @@ import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {Link} from "@/i18n/navigation";
+import {bookingPrice, validParticipantCount} from "@/lib/demo/capacity";
 import {addDays, appointmentRange, appointmentTimeLabel, availableDemoSlots, displayDate, type DemoReservation} from "@/lib/demo/data";
 import {euros, type PaymentMethod} from "@/lib/demo/payments";
 import type {DemoService} from "@/lib/demo/services";
@@ -54,12 +55,15 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const common = useTranslations("Common");
   const demo = useTranslations("Demo");
   const paymentText = useTranslations("Payments");
+  const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const {today, settings, appointments, addReservation} = useDemo();
   const [currentStage, setStage] = useState<Stage>("schedule");
   const [serviceId, setServiceId] = useState(initialService.id);
   const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
+  const [slotId, setSlotId] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const submitted = useRef(false);
   const [details, setDetails] = useState(emptyDetails);
   const [validationAttempt, setValidationAttempt] = useState(0);
   const [phoneReset, setPhoneReset] = useState(0);
@@ -73,14 +77,19 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   const phoneError = errors.find((error) => error === "phone" || error === "phoneRequired");
   const selectedService = services.find((item) => item.id === serviceId);
   const service = selectedService ?? initialService;
-  const price = confirmation?.priceCents ?? service.priceCents;
+  const group = service.serviceType === "group";
+  const participantCount = confirmation?.participantCount ?? (group ? quantity : 1);
+  const participantLabel = capacity(confirmation?.participantTerm ?? service.participantTerm);
+  const {unitPriceCents, totalPriceCents: price, pricingMode} = confirmation ?? bookingPrice(service, participantCount);
   const isFree = price === 0;
   const stage = isFree && currentStage === "payment" ? "review" : currentStage;
   const slots = availableDemoSlots(appointments, service.id);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
-  const chosenAppointment = confirmation ?? (date && time ? {date, time, duration: service.duration} : undefined);
-  const slotAvailable = !!selectedService && slots.some((slot) => slot.date === date && slot.time === time);
+  const selectedSlot = slots.find((slot) => slot.slotId === slotId && slot.date === date);
+  const chosenAppointment = confirmation ?? selectedSlot;
+  const remaining = selectedSlot?.availablePlaces ?? 0;
+  const slotAvailable = !!selectedService && validParticipantCount(service.serviceType, participantCount, remaining);
   const paymentAvailable = method && settings.methods[method] && slotAvailable;
   const canConfirm = slotAvailable && (isFree || paymentAvailable);
   const language = locale === "sl" ? "sl" : "en";
@@ -109,6 +118,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   }
 
   function validateDetails() {
+    if (!slotAvailable) return;
     if (detailErrors(details).length) {
       setValidationAttempt((attempt) => attempt + 1);
       return;
@@ -120,9 +130,11 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
   }
 
   function completePreview() {
-    if (!canConfirm || confirmation) return;
-    const reservation = addReservation({serviceId: service.id, date, time}, isFree ? null : method);
+    if (!canConfirm || confirmation || submitted.current || !selectedSlot) return;
+    submitted.current = true;
+    const reservation = addReservation({slotId, serviceId: service.id, date, time: selectedSlot.time, participantCount}, isFree ? null : method);
     if (!reservation) {
+      submitted.current = false;
       setSubmissionError(true);
       return;
     }
@@ -133,6 +145,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
 
   const priceSummary = isFree ? (
     <p className="rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 text-sm sm:p-5">
+      {group && <span className="mb-2 flex flex-wrap justify-between gap-2">{paymentText("servicePrice")} <strong>{euros(price, locale)}</strong></span>}
       <strong className="mr-2">{common("free")}</strong>{t("noPaymentRequired")}
     </p>
   ) : method && <PaymentSummary method={method} price={price} />;
@@ -142,7 +155,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
       <div>
         <dt className="text-[#68584d]">{t("service")}</dt>
         <dd className="mt-1 break-words font-semibold">{(confirmation?.serviceName ?? service.name)[language]}</dd>
-        <dd className="mt-1 flex items-center gap-2 text-[#68584d]"><Clock3 aria-hidden="true" size={15} />{demo("minutes", {count: confirmation?.duration ?? service.duration})}</dd>
+        <dd className="mt-1 flex items-center gap-2 text-[#68584d]"><Clock3 aria-hidden="true" size={15} />{demo("minutes", {count: chosenAppointment?.duration ?? service.duration})}</dd>
       </div>
       <div className="border-t border-[#493426]/12 pt-4">
         <dt className="text-[#68584d]">{t("dateTime")}</dt>
@@ -154,6 +167,16 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
           </span>
         </dd>
       </div>
+      {group && <>
+        <div className="flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4">
+          <dt className="text-[#68584d]">{participantLabel}</dt>
+          <dd className="font-semibold tabular-nums">{participantCount}</dd>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2">
+          <dt className="text-[#68584d]">{capacity(pricingMode)}</dt>
+          <dd className="font-semibold">{euros(unitPriceCents, locale)}</dd>
+        </div>
+      </>}
     </dl>
   );
 
@@ -192,7 +215,8 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                 setServiceId(nextService.id);
                 if (nextService.priceCents === 0) setMethod(null);
                 setDate("");
-                setTime("");
+                setSlotId("");
+                setQuantity(1);
               }} value={selectedService?.id ?? ""}>
                 {!selectedService && <option disabled value="">{t("selectService")}</option>}
                 {services.map((item) => (
@@ -206,7 +230,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                 date={date}
                 firstDate={today}
                 lastDate={lastDate}
-                onSelect={(nextDate) => {setDate(nextDate); setTime("");}}
+                onSelect={(nextDate) => {setDate(nextDate); setSlotId("");}}
                 today={today}
               />
               <fieldset className="min-w-0 rounded-2xl bg-[#fff8ee] p-4">
@@ -215,11 +239,17 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                   {date ? (
                     <>
                       <p className="mb-3 text-sm text-[#68584d]">{chosenDate}</p>
-                      <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+                      <div className={group ? "grid gap-2" : "grid grid-cols-2 gap-2 md:grid-cols-1"}>
                         {slots.filter((slot) => slot.date === date).map((slot) => (
                           <label className="cursor-pointer" key={slot.slotId}>
-                            <input checked={time === slot.time} className="peer sr-only" name="demo-time" onChange={() => setTime(slot.time)} type="radio" value={slot.time} />
-                            <span className="block rounded-xl border border-[#493426]/20 bg-white px-2 py-2.5 text-center text-sm font-semibold hover:bg-[#f3e5d2] peer-checked:bg-[#493426] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">{appointmentTimeLabel(slot)}</span>
+                            <input checked={slotId === slot.slotId} className="peer sr-only" name="demo-time" onChange={() => {
+                              setSlotId(slot.slotId);
+                              setQuantity((previous) => Math.min(previous, slot.availablePlaces));
+                            }} type="radio" value={slot.slotId} />
+                            <span className="block rounded-xl border border-[#493426]/20 bg-white px-2 py-2.5 text-center text-sm font-semibold hover:bg-[#f3e5d2] peer-checked:bg-[#493426] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
+                              {group ? appointmentRange(slot, locale) : appointmentTimeLabel(slot)}
+                              {group && <span className="mt-1 block text-xs font-normal">{capacity("remaining", {count: slot.availablePlaces})}</span>}
+                            </span>
                           </label>
                         ))}
                       </div>
@@ -269,6 +299,20 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
                 value={details.phone}
               />
             </div>
+            {group && selectedSlot && (
+              <fieldset className="min-w-0 rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] px-4 pb-4 pt-2">
+                <legend className="px-1 text-sm font-semibold">{participantLabel}</legend>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-1 rounded-full border border-[#493426]/20 bg-white p-1">
+                    <button aria-label={capacity("decrease")} className="grid size-11 place-items-center rounded-full bg-[#f3e5d2] hover:bg-[#eddbc2] disabled:opacity-40" disabled={quantity <= 1} onClick={() => setQuantity((value) => Math.max(1, value - 1))} type="button"><Minus aria-hidden="true" size={18} /></button>
+                    <output aria-label={participantLabel} className="min-w-12 text-center font-semibold tabular-nums">{quantity}</output>
+                    <button aria-label={capacity("increase")} className="grid size-11 place-items-center rounded-full bg-[#493426] text-white hover:bg-[#79523b] disabled:opacity-40" disabled={quantity >= remaining} onClick={() => setQuantity((value) => Math.min(remaining, value + 1))} type="button"><Plus aria-hidden="true" size={18} /></button>
+                  </div>
+                  <p className="text-sm text-[#68584d]">{capacity("remaining", {count: remaining})}</p>
+                </div>
+                {service.participantTerm === "children" && <p className="mt-2 text-sm text-[#68584d]">{capacity("parentHint")}</p>}
+              </fieldset>
+            )}
             <label className="flex items-start gap-3 text-sm leading-6">
               <input aria-describedby={errors.includes("consent") ? "booking-consent-error" : undefined} aria-invalid={errors.includes("consent")} checked={details.consent} className="mt-1 size-4 shrink-0 accent-[#493426] aria-invalid:ring-2 aria-invalid:ring-[#9c3d2c]" onChange={(event) => setDetails((current) => ({...current, consent: event.target.checked}))} required type="checkbox" />
               {t("consent")}
@@ -276,14 +320,14 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
             {errors.includes("consent") && <p className="field-error" id="booking-consent-error">{t("error_consent")}</p>}
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("schedule")} type="button">{t("back")}</button>
-              <button className={buttonStyles()} type="submit">{t("continue")}</button>
+              <button className={buttonStyles()} disabled={!slotAvailable} type="submit">{t("continue")}</button>
             </div>
           </form>
         )}
 
         {stage === "payment" && (
           <div className="space-y-5">
-            <PaymentOptions method={paymentAvailable ? method : null} onMethod={setMethod} price={service.priceCents} settings={settings} />
+            <PaymentOptions method={paymentAvailable ? method : null} onMethod={setMethod} price={price} settings={settings} />
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
               <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => navigate("review")} type="button">{t("continue")}</button>
@@ -327,7 +371,8 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
               <button className={buttonStyles()} onClick={() => {
-                setDate(""); setTime(""); setMethod(null); setConfirmation(null); navigate("schedule");
+                submitted.current = false;
+                setDate(""); setSlotId(""); setQuantity(1); setMethod(null); setConfirmation(null); navigate("schedule");
               }} type="button">{t("restart")}</button>
               <Link className={buttonStyles("secondary")} href="/">{t("home")}</Link>
             </div>
@@ -338,7 +383,7 @@ function BookingFlow({initialService, services}: {initialService: DemoService; s
         <aside className="rounded-[1.75rem] border border-[#493426]/12 bg-[#fffaf3] p-6 lg:sticky lg:top-24">
           <h2 className="font-serif text-2xl">{t("summary")}</h2>
           {summary}
-          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4 text-sm">
+          <div aria-live="polite" className="mt-4 flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4 text-sm">
             <span>{paymentText("servicePrice")}</span><strong>{isFree ? common("free") : euros(price, locale)}</strong>
           </div>
         </aside>

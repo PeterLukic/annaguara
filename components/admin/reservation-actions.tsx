@@ -44,6 +44,7 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
   const t = useTranslations("AdminDemo");
   const p = useTranslations("Payments");
   const demo = useTranslations("Demo");
+  const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
   const details = [
@@ -52,8 +53,10 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
     {label: t("date"), value: displayDate(reservation.date, locale)},
     {label: t("time"), value: appointmentRange(reservation, locale)},
     {label: t("duration"), value: demo("minutes", {count: reservation.duration})},
-    {label: t("originalPrice"), value: euros(reservation.priceCents, locale)},
-    {label: t("paymentStatus"), value: payment ? p(payment.status) : t(reservation.priceCents === 0 ? "noPaymentNeeded" : "noPaymentRecord")},
+    {label: capacity(reservation.participantTerm), value: reservation.participantCount},
+    {label: capacity(reservation.pricingMode), value: euros(reservation.unitPriceCents, locale)},
+    {label: t("originalPrice"), value: euros(reservation.totalPriceCents, locale)},
+    {label: t("paymentStatus"), value: payment ? p(payment.status) : t(reservation.totalPriceCents === 0 ? "noPaymentNeeded" : "noPaymentRecord")},
     ...(payment ? [
       {label: t("paymentReference"), value: payment.reference},
       {label: p("received"), value: euros(payment.receivedCents, locale)},
@@ -133,6 +136,9 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
   const [disposition, setDisposition] = useState<SlotDisposition>("release");
   const refundable = payment?.status === "paid" ? payment.receivedCents - payment.refundedCents : 0;
   const detailsOnly = action === "details";
+  const {appointments} = useDemo();
+  const shared = appointments.find((item) => item.slotId === reservation.slotId)?.activeReservations
+    .some((item) => item.reference !== reservation.reference);
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
@@ -153,7 +159,7 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
           <p className="font-semibold">{t("fullRefundAmount", {amount: euros(refundable, locale)})}</p>
           <p>{t("simulatedRefundNotice")}</p>
         </div>}
-        <fieldset className="mt-5 space-y-2">
+        {shared ? <p className="mt-5 rounded-xl bg-[#eee9d9] px-4 py-3 text-sm">{t("sharedAppointment")}</p> : <fieldset className="mt-5 space-y-2">
           <legend className="mb-1 font-semibold">{t("appointmentAfterAction")}</legend>
           {(["release", "remove"] as const).map((option) => (
             <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-[#493426]/15 bg-white p-3 text-sm" key={option}>
@@ -162,10 +168,10 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
             </label>
           ))}
           <p className="text-sm text-[#68584d]">{t("releaseConditions")}</p>
-        </fieldset>
+        </fieldset>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button className={buttonStyles("secondary")} onClick={close} type="button">{t("keepReservation")}</button>
-          <button className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(disposition);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
+          <button className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(shared ? "release" : disposition);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
         </div>
       </>}
     </dialog>

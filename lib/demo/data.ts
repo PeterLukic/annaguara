@@ -1,7 +1,11 @@
 import {BUSINESS_TIME_ZONE} from "@/lib/site";
-import {seedServices, type DemoService, type ServiceText} from "@/lib/demo/services";
+import {bookingPrice} from "@/lib/demo/capacity";
+import {initialServices, type DemoService, type ParticipantTerm, type PricingMode, type ServiceText, type ServiceType} from "@/lib/demo/services";
 
-export type ReservationSelection = Pick<DemoSlot, "serviceId" | "date" | "time">;
+export type ReservationSelection = Pick<DemoSlot, "serviceId" | "date" | "time"> & {
+  slotId: string;
+  participantCount: number;
+};
 export const reservationStatuses = ["pending", "confirmed", "rejected", "cancelled"] as const;
 export type ReservationStatus = (typeof reservationStatuses)[number];
 export type ReservationStatusHistoryEntry = {
@@ -9,31 +13,39 @@ export type ReservationStatusHistoryEntry = {
   changedAt: string;
 };
 export type DemoReservation = ReservationSelection & {
-  slotId: string;
   reference: string;
   serviceName: ServiceText;
-  priceCents: number;
+  participantTerm: ParticipantTerm;
+  unitPriceCents: number;
+  totalPriceCents: number;
+  pricingMode: PricingMode;
   duration: number;
   status: ReservationStatus;
   history: ReservationStatusHistoryEntry[];
 };
 
 export function seedDemoReservations(today: string): DemoReservation[] {
+  const [individual, children, growth, harmony, meditation] = initialServices;
   const examples = [
-    {reference: "A", days: 2, time: "10:00", service: seedServices[0], status: "confirmed"},
-    {reference: "B", days: 4, time: "15:30", service: seedServices[3], status: "pending"},
-    {reference: "C", days: 7, time: "09:30", service: seedServices[2], status: "confirmed"},
-    {reference: "D", days: 9, time: "14:00", service: seedServices[1], status: "rejected"},
-    {reference: "E", days: 10, time: "12:30", service: seedServices[3], status: "cancelled"},
-    {reference: "F", days: -2, time: "11:00", service: seedServices[0], status: "confirmed"},
+    {reference: "A", slot: "A", days: 2, time: "10:00", service: individual, status: "confirmed", count: 1},
+    {reference: "B", slot: "B", days: 4, time: "15:30", service: harmony, status: "pending", count: 1},
+    {reference: "C", slot: "C", days: 7, time: "09:30", service: growth, status: "confirmed", count: 9},
+    {reference: "D", slot: "D", days: 9, time: "14:00", service: children, status: "rejected", count: 2},
+    {reference: "E", slot: "E", days: 10, time: "12:30", service: harmony, status: "cancelled", count: 1},
+    {reference: "F", slot: "F", days: -2, time: "11:00", service: individual, status: "confirmed", count: 1},
+    {reference: "G", slot: "G", days: 3, time: "10:00", service: children, status: "confirmed", count: 3},
+    {reference: "H", slot: "G", days: 3, time: "10:00", service: children, status: "pending", count: 2},
+    {reference: "I", slot: "G", days: 3, time: "10:00", service: children, status: "confirmed", count: 4},
+    {reference: "J", slot: "C", days: 7, time: "09:30", service: growth, status: "pending", count: 6},
+    {reference: "K", slot: "K", days: 5, time: "18:00", service: meditation, status: "pending", count: 3},
   ] as const;
 
-  return examples.map(({reference, days, time, service, status}) => ({
+  return examples.map(({reference, slot, days, time, service, status, count}) => ({
     reference, date: addDays(today, days), time, serviceId: service.id,
-    slotId: `example-reservation-${reference}`,
-    serviceName: service.name, priceCents: service.priceCents, duration: service.duration, status,
+    slotId: `example-reservation-${slot}`, participantCount: count, participantTerm: service.participantTerm,
+    serviceName: service.name, ...bookingPrice(service, count), duration: service.duration, status,
     history: status === "rejected" || status === "cancelled"
-      ? [{status: status === "rejected" ? "pending" : "confirmed", changedAt: `${addDays(today, -3)}T08:00:00.000Z`}, {status, changedAt: `${today}T08:00:00.000Z`}]
+      ? [{status: status === "rejected" ? "pending" : "confirmed", changedAt: `${addDays(today, -3)}T08:00:00.000Z`}, {status, changedAt: `${addDays(today, -1)}T08:00:00.000Z`}]
       : [{status, changedAt: `${addDays(today, -3)}T08:00:00.000Z`}],
   }));
 }
@@ -49,15 +61,21 @@ export function sampleTimesFor(serviceId: string) {
   return sampleTimes[serviceId] ?? sampleTimes.individual;
 }
 
-export type DemoSlot = {id: string; date: string; time: string; serviceId: string};
-export const appointmentStatuses = ["available", "pending", "booked"] as const;
+export type DemoSlot = {id: string; date: string; time: string; serviceId: string; capacity: number};
+export const appointmentStatuses = ["available", "pending", "booked", "partial", "full"] as const;
 export type AppointmentStatus = (typeof appointmentStatuses)[number];
-export type Appointment = ReservationSelection & {
+export type Appointment = Omit<DemoSlot, "id"> & {
   slotId: string;
+  serviceType: ServiceType;
   serviceName: ServiceText;
   duration: number;
   status: AppointmentStatus;
-  reservation?: DemoReservation;
+  activeReservations: DemoReservation[];
+  occupiedPlaces: number;
+  confirmedPlaces: number;
+  pendingPlaces: number;
+  availablePlaces: number;
+  bookable: boolean;
 };
 type AppointmentTime = Pick<Appointment, "date" | "time" | "duration">;
 
@@ -147,21 +165,38 @@ export function isActiveReservation(reservation: DemoReservation, now: number) {
   return reservationBlocksSlot(reservation) && appointmentEnd(reservation) > now;
 }
 
-export function blockingReservationForSlot(reservations: DemoReservation[], slot: DemoSlot, now: number) {
-  return reservations.find((reservation) => reservation.slotId === slot.id && isActiveReservation(reservation, now));
+export function activeReservationsForSlot(reservations: DemoReservation[], slotId: string, now: number) {
+  return reservations.filter((item) => item.slotId === slotId && isActiveReservation(item, now));
 }
 
 export function deriveAppointments(slots: DemoSlot[], reservations: DemoReservation[], services: DemoService[], now: number): Appointment[] {
-  const booked: Appointment[] = reservations.filter((item) => isActiveReservation(item, now)).map((reservation) => ({
-    ...reservation, status: reservation.status === "pending" ? "pending" : "booked", reservation,
-  }));
-  const available: Appointment[] = slots.flatMap((slot) => {
+  const appointments: Appointment[] = [];
+  for (const {id: slotId, ...slot} of slots) {
     const service = services.find((item) => item.id === slot.serviceId);
     const start = appointmentStart(slot);
-    if (!service || !Number.isFinite(start) || start <= now || booked.some((item) => item.slotId === slot.id)) return [];
-    return [{...slot, slotId: slot.id, serviceName: service.name, duration: service.duration, status: "available"}];
-  });
-  return [...booked, ...available].sort((a, b) => appointmentStart(a) - appointmentStart(b));
+    if (!service || !Number.isFinite(start)) continue;
+    const activeReservations = activeReservationsForSlot(reservations, slotId, now);
+    if (start <= now && !activeReservations.length) continue;
+    let pendingPlaces = 0;
+    let confirmedPlaces = 0;
+    for (const item of activeReservations) {
+      if (item.status === "pending") pendingPlaces += item.participantCount;
+      else confirmedPlaces += item.participantCount;
+    }
+    const occupiedPlaces = confirmedPlaces + pendingPlaces;
+    const availablePlaces = slot.capacity - occupiedPlaces;
+    const status = !occupiedPlaces ? "available" : service.serviceType === "individual"
+      ? pendingPlaces ? "pending" : "booked"
+      : availablePlaces > 0 ? "partial" : "full";
+    appointments.push({
+      ...slot, slotId, serviceType: service.serviceType, serviceName: service.name,
+      // Everyone joining an occupied slot shares the same original interval.
+      duration: activeReservations[0]?.duration ?? service.duration,
+      activeReservations, occupiedPlaces, confirmedPlaces, pendingPlaces, availablePlaces, status,
+      bookable: service.active && start > now && availablePlaces > 0,
+    });
+  }
+  return appointments.sort((a, b) => appointmentStart(a) - appointmentStart(b));
 }
 
 export type AppointmentConflict = {kind: "duplicate" | "overlap"; appointment: Appointment};
@@ -186,7 +221,7 @@ export function serviceDurationConflict(serviceId: string, duration: number, app
 }
 
 export function availableDemoSlots(appointments: Appointment[], serviceId: string) {
-  return appointments.filter((item) => item.status === "available" && item.serviceId === serviceId);
+  return appointments.filter((item) => item.bookable && item.serviceId === serviceId);
 }
 
 // Date keys represent calendar days in Ljubljana. UTC methods do date-only arithmetic.
@@ -230,7 +265,7 @@ export function demoSlotsFor(today: string, service: DemoService) {
 
     for (const [index, time] of times.entries()) {
       if ((offset + index) % 3 === 0) continue;
-      result.push({id: `${service.id}-${date}-${time}`, date, time, serviceId: service.id});
+      result.push({id: `${service.id}-${date}-${time}`, date, time, serviceId: service.id, capacity: service.defaultCapacity});
     }
   }
 
@@ -238,19 +273,18 @@ export function demoSlotsFor(today: string, service: DemoService) {
 }
 
 export function initialAdminSlots(today: string) {
-  const reservationSlots = seedDemoReservations(today).filter((reservation) => reservation.date >= today).map((reservation) => ({
-    id: reservation.slotId,
-    date: reservation.date,
-    time: reservation.time,
-    serviceId: reservation.serviceId,
-  }));
-  const result = [...reservationSlots];
-  for (const service of seedServices) {
+  const result: DemoSlot[] = [];
+  for (const {slotId, date, time, serviceId} of seedDemoReservations(today)) {
+    if (result.some((slot) => slot.id === slotId)) continue;
+    const service = initialServices.find((item) => item.id === serviceId)!;
+    result.push({id: slotId, date, time, serviceId, capacity: service.defaultCapacity});
+  }
+  for (const service of initialServices) {
     let added = 0;
     for (const slot of demoSlotsFor(today, service)) {
       if (result.some((existing) => overlaps(
         {...slot, duration: service.duration},
-        {...existing, duration: seedServices.find((item) => item.id === existing.serviceId)!.duration},
+        {...existing, duration: initialServices.find((item) => item.id === existing.serviceId)!.duration},
       ))) continue;
       result.push(slot);
       if (++added === 3) break;

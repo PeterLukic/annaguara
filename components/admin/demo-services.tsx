@@ -15,6 +15,7 @@ export function DemoServices() {
   const {services, saveService, serviceInUse, removeService} = useDemo();
   const t = useTranslations("ServiceManagement");
   const demo = useTranslations("Demo");
+  const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
   const [editor, setEditor] = useState<DemoService | "new">();
@@ -88,6 +89,7 @@ export function DemoServices() {
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-[#68584d]">{euros(service.priceCents, locale)} · {demo("minutes", {count: service.duration})}</p>
+                  <p className="mt-1 text-sm text-[#68584d]">{t(service.serviceType)} · {t("defaultCapacity")} {service.defaultCapacity} · {capacity(service.pricingMode)}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button className={`${buttonStyles("secondary")} gap-1.5`} onClick={() => openEditor(service)} type="button">
                       <Pencil aria-hidden="true" size={15} />{t("edit")}

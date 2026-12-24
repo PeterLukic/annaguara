@@ -8,11 +8,12 @@ import {useEffect, useRef, useState, type FormEvent} from "react";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {useDemo} from "@/components/demo/demo-provider";
 import {SelectField} from "@/components/ui/select-field";
+import {maxCapacity, parseCapacity} from "@/lib/demo/capacity";
 import {
   catalogImageTypes, parseCatalogDuration, parseCatalogPrice, readCatalogImagePreview, type CatalogImageError,
 } from "@/lib/demo/catalog-fields";
 import {serviceTextFields, serviceTextLimits, validateServiceDraft, type ServiceField} from "@/lib/demo/service-validation";
-import type {DemoService, ServiceDraft} from "@/lib/demo/services";
+import type {DemoService, ParticipantTerm, PricingMode, ServiceDraft, ServiceType} from "@/lib/demo/services";
 import {appointmentRange, displayDate, type AppointmentConflict} from "@/lib/demo/data";
 
 const languages = {sl: "Slovenščina", en: "English"} as const;
@@ -25,8 +26,15 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   onCancel: () => void;
 }) {
   const t = useTranslations("ServiceManagement");
+  const capacityText = useTranslations("Capacity");
   const locale = useLocale();
-  const {checkServiceDuration} = useDemo();
+  const {checkServiceDuration, serviceInUse} = useDemo();
+  const typeLocked = service && serviceInUse(service.id);
+  const [serviceType, setServiceType] = useState<ServiceType>(service?.serviceType ?? "individual");
+  const group = serviceType === "group";
+  const [capacity, setCapacity] = useState(service?.serviceType === "group" ? String(service.defaultCapacity) : "");
+  const [pricingMode, setPricingMode] = useState<PricingMode>(service?.serviceType === "group" ? service.pricingMode : "perParticipant");
+  const [term, setTerm] = useState<ParticipantTerm>(service?.participantTerm ?? "participants");
   const [copy, setCopy] = useState({
     name: service?.name ?? emptyText,
     shortDescription: service?.shortDescription ?? emptyText,
@@ -46,6 +54,8 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   const lastOrder = service ? serviceCount : serviceCount + 1;
   const draft: ServiceDraft = {
     ...copy, priceCents: parseCatalogPrice(price), duration: parseCatalogDuration(duration), image, active, order,
+    serviceType, defaultCapacity: group ? parseCapacity(capacity) : 1,
+    pricingMode: group ? pricingMode : "perBooking", participantTerm: group ? term : "participants",
   };
   const errors = validateServiceDraft(draft);
   if (!price.trim()) errors.price = "required";
@@ -59,6 +69,7 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   }
   const priceError = fieldError("price");
   const durationError = fieldError("duration");
+  const capacityError = fieldError("defaultCapacity");
 
   useEffect(() => {
     title.current?.focus();
@@ -125,6 +136,37 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
         ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block min-w-0">
+          <span className="field-label">{t("serviceType")} <span aria-hidden="true">*</span></span>
+          <SelectField disabled={typeLocked} onChange={(event) => setServiceType(event.target.value === "group" ? "group" : "individual")} required value={serviceType}>
+            <option value="individual">{t("individual")}</option>
+            <option value="group">{t("group")}</option>
+          </SelectField>
+          {typeLocked && <span className="mt-1 block text-sm text-[#68584d]">{t("typeLocked")}</span>}
+        </label>
+        <label className="block min-w-0">
+          <span className="field-label">{t("defaultCapacity")} <span aria-hidden="true">*</span></span>
+          <input aria-describedby={capacityError ? "service-capacity-error" : undefined} aria-invalid={!!capacityError} className="field-input disabled:bg-[#f3eee6]" disabled={!group} inputMode="numeric" onChange={(event) => setCapacity(event.target.value)} required value={group ? capacity : "1"} />
+          {capacityError && <span className="field-error block" id="service-capacity-error">{t(capacityError, {max: maxCapacity})}</span>}
+          {group && <span className="mt-1 block text-sm text-[#68584d]">{t("capacityHint")}</span>}
+        </label>
+        {group && <>
+          <label className="block min-w-0">
+            <span className="field-label">{t("pricingMode")} <span aria-hidden="true">*</span></span>
+            <SelectField onChange={(event) => setPricingMode(event.target.value === "perBooking" ? "perBooking" : "perParticipant")} required value={pricingMode}>
+              <option value="perParticipant">{capacityText("perParticipant")}</option>
+              <option value="perBooking">{capacityText("perBooking")}</option>
+            </SelectField>
+            <span className="mt-1 block text-sm text-[#68584d]">{t(`${pricingMode}Hint`)}</span>
+          </label>
+          <label className="block min-w-0">
+            <span className="field-label">{t("participantTerm")}</span>
+            <SelectField onChange={(event) => setTerm(event.target.value === "children" ? "children" : "participants")} value={term}>
+              <option value="participants">{capacityText("participants")}</option>
+              <option value="children">{capacityText("children")}</option>
+            </SelectField>
+          </label>
+        </>}
         <label className="block min-w-0">
           <span className="field-label">{t("price")} <span aria-hidden="true">*</span></span>
           <input aria-describedby={priceError ? "service-price-error" : undefined} aria-invalid={!!priceError} className="field-input" inputMode="decimal" maxLength={14} onChange={(event) => setPrice(event.target.value)} required value={price} />

@@ -70,10 +70,81 @@ Use only fictional or non-confidential recordings you have permission to use. Th
 - [ ] Check that the payment summary contains only the total service price and selected payment method.
   Use Back to change the method and confirm the summary updates.
 - [ ] Choose payment at the appointment. Verify that the full service price is due at the visit.
-- [ ] Confirm with card payment. Verify the simulated successful payment creates a **Confirmed** reservation and a **Paid** payment record. The selected time must disappear from booking availability immediately.
-- [ ] Confirm with payment at the appointment. Verify the result says **Pending**, not confirmed, and creates a separate **Unpaid** payment record. The pending reservation must still remove the selected time from booking availability.
-- [ ] Rapidly press the final confirmation action or return to the same service after completion. Verify the same slot cannot be booked twice and the confirmation clearly identifies the preview.
+- [ ] Confirm with card payment. Verify the simulated successful payment creates a **Confirmed** reservation and a **Paid** payment record. A full appointment disappears from booking availability immediately.
+- [ ] Confirm with payment at the appointment. Verify the result says **Pending** and creates a separate **Unpaid** payment record. Pending places are occupied immediately.
+- [ ] Rapidly press the final confirmation action. Verify one reservation and at most one payment are created. Only groups with places remaining can be booked again.
 - [ ] Use Start again and verify the selection and contact details are cleared. Confirm that no reservation email is sent; production email notifications remain deferred.
+
+## Individual and group appointment capacity
+
+Use the same tab and language throughout each scenario. Refresh to restore the examples before
+independent checks. Dates below are relative to today in Europe/Ljubljana. Use fictional contact data.
+Record reservation references so you can match them to the payment ledger.
+
+The children's workshop in three days at 10:00 starts with G (3 confirmed), H (2 pending) and
+I (4 confirmed). The personal development workshop in seven days at 09:30 has C (9 confirmed)
+and J (6 pending). The free group meditation in five days at 18:00 has K (3 pending).
+
+1. [ ] Select Individual in the service editor, then select that service in Appointments. Both capacities
+   are fixed at 1. Details has no quantity control. Verify that administrative details show one participant.
+2. [ ] Choose an empty children's workshop, enter one parent's sample details and select three children.
+   No child details are requested. Go back from Review to Details and check that the quantity, country
+   and phone remain. Complete once and verify one reference for exactly three places.
+3. [ ] For the same booking, check €20 per participant and €60 total in the live summary, payment
+   choices, review and confirmation. Pay by card and verify one paid €60 record with three participants.
+4. [ ] Book three places on an empty personal development workshop. Verify the fixed booking price
+   and total are both €50. Choose payment at the appointment and find one unpaid €50 record.
+5. [ ] Book three places at the free group meditation. Check the payment step is absent, the total is
+   free and one pending reservation appears. K and the new booking occupy 6/12. No payment is added.
+6. [ ] On a fresh empty 10-place group slot, use Start again for three different customers booking
+   3, 2 and 4 places. Verify three references, one calendar row, occupancy 9/10 and one public place.
+7. [ ] Check the seeded children's workshop. G and I account for seven confirmed participants and H
+   reserves two more while pending. The public time shows one place and no customer references.
+8. [ ] Confirm H from expanded appointment details. Check nine confirmed, zero pending, one remaining
+   and the same three reservations. H's payment stays unpaid.
+9. [ ] Verify the seeded 15/15 group is red and fully booked in administration and absent from the
+   public time choices. Fill the last children's place and verify its time also disappears.
+10. [ ] On a fresh demo, select three children on an empty slot, go back and change to the 9/10 slot.
+    Verify the selection is limited to one and both controls are disabled. Try rapid presses on the last
+    available place and on final submission. Check one reservation at most, with no overbooking.
+11. [ ] Reset, then cancel G. The dialog shows three children and a €60 full refund. Verify occupancy
+    falls from 9/10 to 6/10 and the public time now offers four places.
+12. [ ] Reject H after step 11. Verify occupancy 4/10, six places available, no outstanding payment for H,
+    and preserved rejected history. I remains confirmed.
+13. [ ] Check the references, amounts and status histories for all three customers after cancelling just G
+    in a fresh demo. H and I retain their original quantities, reservations and payments.
+14. [ ] With several active customers, check that removal is unavailable and explained in the dialog.
+    Confirm that editing only allows capacity changes. After closing all but one reservation, verify both
+    release and removal options appear for the last customer. Try each separately after a reset.
+15. [ ] On the seeded 9/10 slot, reject capacity 8 and accept 9. Also try blank, whitespace, zero, negative,
+    decimal and 1001 in both the group service and appointment editors. Valid values are 1 through 1000.
+16. [ ] Increase the same slot to 12 and verify three places open. Change the service default to 14.
+    Existing slots keep their capacities. New slots start at 14 and accept overrides. Verify service type
+    is locked while in use. Try changing type on a new service with no appointments.
+17. [ ] Change the children's price to €25 and cancel G. Confirm the full simulated refund is €60,
+    the original payment. Check revenue decreases once and the other payments are untouched.
+18. [ ] Try cancelling or refunding G again from history and Payments. Neither operation is available.
+    Confirm repeated actions do not release extra places or add duplicate refund events.
+19. [ ] Repeat individual bookings with card and at-appointment payment. Verify automatic and manual
+    confirmation respectively, the occupied time disappears, and cancelling restores just one place.
+20. [ ] Add a 90-minute group appointment at 10:00 on an empty date. Book several customers into it.
+    Try a duplicate, a separate group and an individual at 10:30. All conflict. An 11:30 start is allowed.
+    Change the service duration and verify new customers on that occupied slot retain its original interval.
+21. [ ] Filter by date. Empty slots appear under Available, occupied individuals under Pending or Booked,
+    and occupied groups under Partially booked or Fully booked. These counts sum to All. Check calendar
+    navigation and dashboard totals. Booking three on an empty 10-place slot adds one reservation and three
+    participants, removes three bookable places, and leaves both appointment counts unchanged. Deactivate
+    the service and verify its places are excluded from public availability and dashboard bookable totals.
+22. [ ] Repeat in Slovenian and English. Check service and pricing labels, child terminology, feedback,
+    seasonal CET/CEST ranges, and remaining-place grammar for 0, 1, 2, 3, 4 and 5 places.
+23. [ ] Check mobile and desktop. Use touch, Tab, Enter and Space for the quantity buttons. Verify the
+    minimum of one, disabled bounds, live total, readable progress bars, wrap-safe details and dialogs.
+24. [ ] After a three-child booking, edit the service name, price and pricing mode. Look up the original
+    reservation in active records and later in history. Its original label, unit price, duration, quantity,
+    total and payment amount remain unchanged. A new customer gets the current price and mode.
+25. [ ] Remove the appointment when closing its last reservation. Recreate it at the same date, time and
+    service. Verify empty occupancy, full capacity and no linked old reservations in its expandable list.
+    The old reference and any refund remain in the separate reservation and payment histories.
 
 ## Booking phone input
 
@@ -105,7 +176,7 @@ Use only fictional or non-confidential recordings you have permission to use. Th
 
 ## Administration preview
 
-- [ ] Open Administration in both languages. The existing `/admin/availability` route is named **Termini** or **Appointments**. Check All appointments, Available, Pending and Booked tabs, their counters, service, date, start/end time, duration and green/amber/red text indicators. Apply a date filter and clear it.
+- [ ] Open Administration in both languages. The existing `/admin/availability` route is named **Termini** or **Appointments**. Check all six filters, their counters, service, date, start/end time, duration and green/amber/red text indicators. Apply a date filter and clear it.
 - [ ] Open Reservations. Confirm that seeded past, rejected and cancelled records appear in Reservation history, while upcoming pending and confirmed records appear in Active reservations. Try all four detailed status filters and inspect status/payment histories. Verify past records have no status-changing actions.
 - [ ] Confirm a pending reservation from Appointments, Reservations and the dashboard quick action (use a different pending booking for each). Verify the counts, calendar and actions update. Confirming an unpaid reservation leaves its payment Unpaid.
 - [ ] From a pending appointment, open View details. Check the original service, reference, date, time range, duration, price and payment status. Repeat from a booked appointment and verify the cancellation action is available.
@@ -130,7 +201,7 @@ Use an otherwise empty future date for each example, in the same locale and tab.
 
 ## Cancellation, rejection and appointment disposition
 
-- [ ] Open a pending reservation's Reject dialog. Verify the service, reference, date/time range, payment status and two radio options, with release selected by default. Close the dialog once and check that nothing changed. Confirm rejection with release selected, then verify the original appointment is available exactly once, the reservation is in history and no outstanding payment is counted.
+- [ ] Open the Reject dialog for the only active reservation on a slot. Verify the service, reference, date/time range, participant count, payment status and two radio options, with release selected by default. Close the dialog once and check that nothing changed. Confirm rejection with release selected, then verify the original appointment is available exactly once, the reservation is in history and no outstanding payment is counted.
 - [ ] Reject a different pending reservation with Remove selected. Verify the appointment disappears from Appointments, public booking and Calendar while the reservation stays in history. Create a new appointment at the removed time; it is accepted when no other appointment overlaps.
 - [ ] Confirm a pay-at-appointment reservation, then cancel it with release selected. Verify the original appointment returns and the payment remains Unpaid but is excluded from outstanding totals. Cancel another booked appointment with Remove selected and verify it disappears without deleting the reservation or payment.
 - [ ] Book a paid card appointment and cancel it. Verify the dialog displays the full simulated refund amount. Confirm with either disposition and check that the reservation is Cancelled, the payment is Refunded, received and refunded amounts are preserved, and revenue decreases once. Try a repeated cancellation or refund; neither is possible. Repeat the other disposition with a fresh card booking.

@@ -73,7 +73,7 @@ export function PaymentSummary({price, method}: {
   return (
     <section className="rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 sm:p-5">
       <h3 className="font-serif text-2xl">{t("summary")}</h3>
-      <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 text-sm">
+      <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2 break-words text-sm">
         <dt>{t("servicePrice")}</dt><dd className="text-right">{euros(price, locale)}</dd>
         <dt>{t("method")}</dt><dd className="text-right">{t(method)}</dd>
       </dl>

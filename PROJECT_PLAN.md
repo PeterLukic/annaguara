@@ -53,8 +53,8 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   localized actions and feedback, confirmation dialogs for rejection and cancellation, and an
   append-only status history in the shared in-memory demo state.
 - [x] Use the administrator slot inventory as the booking source of truth. Pending and confirmed
-  reservations block a slot; rejected and cancelled reservations release an existing, unexpired
-  slot without recreating a removed slot. Keep booking, dashboard, availability, and calendar views synchronized.
+  reservations occupy their participant counts. Rejection or cancellation releases only those places.
+  Keep booking, dashboard, availability, and calendar views synchronized.
 - [x] Automatically confirm only the successful simulated card-payment path. Keep pay-at-appointment
   and free reservations pending until an administrator confirms them, without coupling reservation
   confirmation to payment settlement.
@@ -64,11 +64,10 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
   terminal refunds, and a simulated full-refund path when a paid reservation is cancelled. Exclude
   unpaid rejected or cancelled reservations from outstanding-payment totals.
 - [x] Rename admin availability to Appointments (Termini) while retaining the existing route.
-  Derive available, pending and booked rows and counters from the shared schedule, with date filtering,
-  start/end times, duration and status-specific actions.
+  Show one row per slot with date filtering, start/end times, duration and status-specific actions.
 - [x] Split reservation management into active (upcoming or ongoing) and historical (past, rejected
   or cancelled) records. Preserve original service name, duration, price, payment reference and histories.
-- [x] Offer release or removal of the source appointment when rejecting or cancelling a reservation.
+- [x] Offer release or removal of the source appointment when closing its last active reservation.
   Apply the reservation transition, slot disposition and any simulated full refund together.
   Release requires an existing, future, conflict-free appointment. A failed release keeps it unavailable.
 - [x] Validate single-practitioner appointment intervals across all services in the provider for
@@ -93,6 +92,32 @@ requirements are finalized. See [the manual testing checklist](MANUAL_TESTING.md
 The prototype does not send reservation confirmations or status notifications. Branded Slovenian
 and English email delivery, retry handling, and an auditable delivery log remain a future production
 integration using the existing dormant email adapter or its approved replacement.
+
+### Individual and group appointment capacity
+
+- [x] Individual services have one place and a fixed booking price. Groups use a positive whole
+  number of places, a per-participant or per-booking price, and an explicit participant or child label.
+  The configurable demo limit is 1,000 places per slot (`maxCapacity` in `lib/demo/capacity.ts`).
+- [x] Copy the service default to new appointments and allow overrides. Existing capacities stay fixed
+  when the default changes. Lock the service type while future appointments or active reservations exist.
+  An occupied group allows only a capacity change, with current occupancy as its minimum.
+- [x] Use the stable slot ID to sum pending and confirmed places. Remaining places equal capacity
+  minus that sum. Only future appointments on active services with spare places accept new bookings.
+  The practitioner’s interval is shared only within the same slot. New participants join its original
+  duration while occupied. An empty slot uses the current service duration, subject to overlap checks.
+- [x] Let one adult contact reserve several places without collecting child data. Preserve the phone
+  input and quantity between steps. Recheck the selected slot, group size, clock, overlap and payment
+  method using the latest demo state on submission. Guard repeated submission of the same form.
+- [x] Snapshot the service name, duration, participant count and label, pricing mode, unit cents
+  and total cents. Multiply by quantity only for per-participant pricing. One positive total produces
+  one simulated payment. Free bookings remain pending with no payment. Refund only the original paid
+  amount for the selected reservation and keep its history. Protect all other reservations on that slot.
+- [x] Show empty, partially occupied and full groups in bilingual lists and calendars. Empty slots of
+  either type share the Available filter. Pending and Booked identify occupied individual appointments.
+  Each slot belongs to one filter. Group details include closed reservations, excluded from occupancy.
+  Dashboard appointment and active reservation counts include ongoing visits. Publicly bookable
+  appointments and remaining places exclude ongoing visits and inactive services.
+- [ ] Complete the 25 manual capacity checks in both languages and review touch layouts with the owner.
 
 ## Meditation module roadmap
 
@@ -121,7 +146,11 @@ integration using the existing dormant email adapter or its approved replacement
 ## Phase 3 — Supabase database schema, authentication, and security policies (deferred)
 
 - [ ] Add SQL migrations for the complete PostgreSQL schema, constraints, indexes, triggers, and audit fields.
-- [ ] Add overlap exclusion and atomic workshop-capacity safeguards.
+- [ ] Enforce single-practitioner interval exclusion for independent slots. In Supabase, use a
+  server-side transaction that locks the slot, checks the active participant sum and current price,
+  and writes the reservation and payment intent with an idempotency key. Serialize capacity edits,
+  releases and removal against the same slot. Keep references immutable and deduplicate refund events.
+  The in-memory demo only coordinates one provider session and offers no cross-client concurrency protection.
 - [ ] Add Row Level Security policies with private customer data and server-only privileged operations.
 - [ ] Add Supabase browser/server clients and server-side administrator authorization.
 - [ ] Add local seed data and administrator bootstrap documentation.

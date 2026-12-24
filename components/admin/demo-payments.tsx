@@ -183,6 +183,7 @@ function PaymentDetails({payment, serviceName, closedReservation, onClose, onSta
   const details = [
     {label: "customer", value: payment.customer ?? t("demoCustomer")},
     {label: "service", value: serviceName},
+    {label: "participantCount", value: payment.participantCount},
     {label: "appointmentDate", value: `${displayDate(payment.date, locale)} · ${appointmentTimeLabel(payment)}`},
     {label: "method", value: t(payment.method)},
     {label: "total", value: euros(payment.priceCents, locale)},

@@ -18,6 +18,7 @@ type Props = {
 
 const dots: Record<AppointmentStatus, string> = {
   available: "bg-[#50764a]", pending: "bg-[#b57b21]", booked: "bg-[#a13c30]",
+  partial: "border-2 border-[#b57b21] bg-white", full: "border-2 border-[#a13c30] bg-white",
 };
 
 export function DemoCalendar({today, date, onSelect, availableDates, dayStatuses, firstDate, lastDate}: Props) {
@@ -82,8 +83,8 @@ export function DemoCalendar({today, date, onSelect, availableDates, dayStatuses
               type="button"
             >
               {index + 1}
-              {dayStatuses && <span aria-hidden="true" className="flex h-2 items-center gap-0.5">
-                {statuses.map((status) => <span className={`size-2 rounded-full ${dots[status]} ${selected ? "ring-1 ring-white" : ""}`} key={status} />)}
+              {dayStatuses && <span aria-hidden="true" className="flex min-h-2 max-w-full flex-wrap items-center justify-center gap-0.5">
+                {statuses.map((status) => <span className={`size-1.5 rounded-full sm:size-2 ${dots[status]} ${selected ? "ring-1 ring-white" : ""}`} key={status} />)}
               </span>}
             </button>
           );

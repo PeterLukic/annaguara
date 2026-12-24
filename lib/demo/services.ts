@@ -1,8 +1,15 @@
 import type {AppLocale} from "@/i18n/routing";
 
 export type ServiceText = Record<AppLocale, string>;
+export type ServiceType = "individual" | "group";
+export type PricingMode = "perParticipant" | "perBooking";
+export type ParticipantTerm = "participants" | "children";
 
 export type ServiceDraft = {
+  serviceType: ServiceType;
+  defaultCapacity: number;
+  pricingMode: PricingMode;
+  participantTerm: ParticipantTerm;
   name: ServiceText;
   shortDescription: ServiceText;
   fullDescription: ServiceText;
@@ -20,6 +27,7 @@ export type DemoService = Required<ServiceDraft> & {
 export const seedServices: DemoService[] = [
   {
     id: "individual", order: 1, image: "/images/individual-session.png", duration: 60, priceCents: 6000, active: true,
+    serviceType: "individual", defaultCapacity: 1, pricingMode: "perBooking", participantTerm: "participants",
     name: {sl: "Individualni tretma", en: "Individual session"},
     shortDescription: {
       sl: "Miren individualni prostor, zasnovan okoli vašega trenutnega ritma in dogovorjenih ciljev.",
@@ -31,7 +39,8 @@ export const seedServices: DemoService[] = [
     },
   },
   {
-    id: "children", order: 2, image: "/images/creative-children.png", duration: 75, priceCents: 3000, active: true,
+    id: "children", order: 2, image: "/images/creative-children.png", duration: 75, priceCents: 2000, active: true,
+    serviceType: "group", defaultCapacity: 10, pricingMode: "perParticipant", participantTerm: "children",
     name: {sl: "Ustvarjalne delavnice za otroke", en: "Creative workshops for children"},
     shortDescription: {
       sl: "Igrivo raziskovanje barv, oblik in materialov v varnem, spodbudnem okolju.",
@@ -44,6 +53,7 @@ export const seedServices: DemoService[] = [
   },
   {
     id: "growth", order: 3, image: "/images/personal-growth.png", duration: 90, priceCents: 5000, active: true,
+    serviceType: "group", defaultCapacity: 15, pricingMode: "perBooking", participantTerm: "participants",
     name: {sl: "Delavnice za osebno rast", en: "Personal development workshops"},
     shortDescription: {
       sl: "Vodena skupinska srečanja za razmislek, ustvarjalnost in podporno povezovanje.",
@@ -56,6 +66,7 @@ export const seedServices: DemoService[] = [
   },
   {
     id: "harmony", order: 4, image: "/images/relaxation-harmony.png", duration: 45, priceCents: 4500, active: true,
+    serviceType: "individual", defaultCapacity: 1, pricingMode: "perBooking", participantTerm: "participants",
     name: {sl: "Sprostitev in harmonija", en: "Relaxation and harmony"},
     shortDescription: {
       sl: "Nežen odmik od vsakdanjega tempa in povabilo k umiritvi v prijetnem okolju.",
@@ -67,6 +78,18 @@ export const seedServices: DemoService[] = [
     },
   },
 ];
+
+// Keep the four original studio images used by the gallery separate from the extra booking example.
+export const initialServices: DemoService[] = [...seedServices, {
+  id: "group-meditation", order: 5, image: "/images/relaxation-harmony.png", duration: 45, priceCents: 0, active: true,
+  serviceType: "group", defaultCapacity: 12, pricingMode: "perParticipant", participantTerm: "participants",
+  name: {sl: "Skupinska meditacija", en: "Group meditation"},
+  shortDescription: {sl: "Brezplačna vodena meditacija v skupini.", en: "A free guided meditation in a group."},
+  fullDescription: {
+    sl: "Na skupinskem srečanju bomo z dihalnimi vajami in vodeno meditacijo poiskali trenutek miru.",
+    en: "Take a quiet moment together with breathing exercises and a guided meditation.",
+  },
+}];
 
 export function placeService(services: DemoService[], service: DemoService) {
   const ordered = services.filter((item) => item.id !== service.id);

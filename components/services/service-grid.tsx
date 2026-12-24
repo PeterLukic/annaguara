@@ -10,6 +10,7 @@ export function ServiceGrid({showDetails = false}: {showDetails?: boolean}) {
   const t = useTranslations("Services");
   const common = useTranslations("Common");
   const demo = useTranslations("Demo");
+  const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
   const {services} = useDemo();
@@ -31,7 +32,7 @@ export function ServiceGrid({showDetails = false}: {showDetails?: boolean}) {
           key={service.id}
           name={service.name[language]}
           price={service.priceCents === 0 ? common("free") : euros(service.priceCents, locale)}
-          priceLabel={common("price")}
+          priceLabel={service.serviceType === "group" && service.priceCents > 0 ? capacity(service.pricingMode) : common("price")}
           preload={index < 2}
           serviceId={service.id}
         />

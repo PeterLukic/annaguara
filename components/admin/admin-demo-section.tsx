@@ -1,6 +1,6 @@
 "use client";
 
-import {CalendarDays, Clock3, ListChecks} from "lucide-react";
+import {CalendarDays, Clock3, ListChecks, Users} from "lucide-react";
 import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
 import {useState} from "react";
@@ -54,9 +54,13 @@ function Dashboard() {
   const {now, appointments, services, reservations} = useDemo();
   const t = useTranslations("AdminDemo");
   const common = useTranslations("Common");
-  const openSlots = appointments.filter((item) => item.status === "available");
+  const openSlots = appointments.filter((item) => item.bookable);
   const active = reservations.filter((item) => isActiveReservation(item, now));
   const stats = [
+    {label: "appointmentCount", value: appointments.length, icon: CalendarDays, href: "/admin/availability"},
+    {label: "activeReservations", value: active.length, icon: ListChecks, href: "/admin/bookings"},
+    {label: "participantCount", value: active.reduce((sum, item) => sum + item.participantCount, 0), icon: Users, href: "/admin/bookings"},
+    {label: "availablePlaces", value: openSlots.reduce((sum, item) => sum + item.availablePlaces, 0), icon: Users, href: "/admin/availability"},
     {label: "upcomingSlots", value: openSlots.length, icon: Clock3, href: "/admin/availability"},
     {label: "pendingReservations", value: active.filter((item) => item.status === "pending").length, icon: Clock3, href: "/admin/bookings"},
     {label: "confirmedReservations", value: active.filter((item) => item.status === "confirmed" && appointmentStart(item) > now).length, icon: ListChecks, href: "/admin/bookings"},
@@ -182,6 +186,7 @@ function ReservationList({reservations, active, quick = false}: {
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
   const actions = useReservationActions();
+  const capacity = useTranslations("Capacity");
   return (
     <>
       {actions.feedback}
@@ -193,7 +198,7 @@ function ReservationList({reservations, active, quick = false}: {
               <div className="min-w-0">
                 <p className="font-semibold break-words">{reservation.serviceName[language]}</p>
                 <p className="mt-1 text-sm text-[#68584d]">{t("sampleVisitor", {id: reservation.reference})} · {displayDate(reservation.date, locale)} · {appointmentRange(reservation, locale)} · {demo("minutes", {count: reservation.duration})}</p>
-                <p className="mt-1 text-sm font-semibold">{reservation.priceCents === 0 ? common("free") : euros(reservation.priceCents, locale)}</p>
+                <p className="mt-1 text-sm font-semibold">{capacity(`${reservation.participantTerm}Count`, {count: reservation.participantCount})} · {reservation.totalPriceCents === 0 ? common("free") : euros(reservation.totalPriceCents, locale)}</p>
               </div>
               <ReservationStatusBadge status={reservation.status} />
             </div>

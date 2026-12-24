@@ -2,8 +2,9 @@
 
 import {createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode} from "react";
 
+import {bookingPrice, validCapacity, validParticipantCount} from "@/lib/demo/capacity";
 import {
-  appointmentStart, blockingReservationForSlot, deriveAppointments, findAppointmentConflict, initialAdminSlots,
+  activeReservationsForSlot, appointmentStart, deriveAppointments, findAppointmentConflict, initialAdminSlots,
   isActiveReservation, reservationBlocksSlot, seedDemoReservations, serviceDurationConflict, todayInLjubljana,
   type Appointment, type AppointmentConflict, type DemoReservation, type DemoSlot, type ReservationSelection, type ReservationStatus,
 } from "@/lib/demo/data";
@@ -15,15 +16,19 @@ import {
   type DemoPayment, type PaymentMethod, type PaymentSettings, type PaymentStatus,
 } from "@/lib/demo/payments";
 import {defaultServiceImage, serviceTextFields, validateServiceDraft} from "@/lib/demo/service-validation";
-import {placeService, seedServices, type DemoService, type ServiceDraft} from "@/lib/demo/services";
+import {initialServices, placeService, type DemoService, type ServiceDraft} from "@/lib/demo/services";
 import type {Meditation, MeditationDraft} from "@/lib/meditations";
 
 export type ReservationActionResult =
-  | {ok: true; status: ReservationStatus; refunded: boolean; disposition: "released" | "removed" | "unavailable" | null}
+  | {ok: true; status: ReservationStatus; refunded: boolean; disposition: "released" | "removed" | "unavailable" | "retained" | null}
   | {ok: false; reason: "notFound" | "invalidTransition"};
 
 export type SlotDisposition = "release" | "remove";
-export type SlotSaveResult = {ok: true} | {ok: false; reason: "invalid" | "past" | "occupied" | "notFound"} | {ok: false; reason: "conflict"; conflict: AppointmentConflict};
+export type SlotSaveResult =
+  | {ok: true}
+  | {ok: false; reason: "invalid" | "past" | "occupied" | "notFound" | "invalidCapacity"}
+  | {ok: false; reason: "belowOccupancy"; minimum: number}
+  | {ok: false; reason: "conflict"; conflict: AppointmentConflict};
 
 const DemoContext = createContext<{
   today: string;
@@ -72,7 +77,7 @@ function currentMinute() {
 export function DemoProvider({children, today: seedDate}: {children: ReactNode; today: string}) {
   const now = useSyncExternalStore(subscribeClock, currentMinute, () => appointmentStart({date: seedDate, time: "00:00"}));
   const today = todayInLjubljana(new Date(now));
-  const [services, setServices] = useState(seedServices);
+  const [services, setServices] = useState(initialServices);
   const servicesRef = useRef(services);
   const [meditations, setMeditations] = useState(() => assignMeditationPositions([...demoMeditations].sort((a, b) => a.displayOrder - b.displayOrder)));
   const [meditationSales, setMeditationSales] = useState<MeditationSale[]>([]);
@@ -111,6 +116,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     if (Object.keys(validateServiceDraft(draft)).length) return false;
     const existing = servicesRef.current.find((service) => service.id === id);
     if (id && !existing) return false;
+    if (existing && existing.serviceType !== draft.serviceType && serviceInUse(existing.id)) return false;
     if (existing && existing.duration !== draft.duration && checkServiceDuration(existing.id, draft.duration)) return false;
 
     const serviceId = id ?? `example-service-${++serviceSequence.current}`;
@@ -206,14 +212,21 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     const time = Date.now();
     const existing = current.slots.find((item) => item.id === draft.id);
     if (draft.id && !existing) return {ok: false, reason: "notFound"};
-    if (existing && blockingReservationForSlot(current.reservations, existing, time)) return {ok: false, reason: "occupied"};
     const service = servicesRef.current.find((item) => item.id === draft.serviceId && (item.active || existing?.serviceId === item.id));
     const start = appointmentStart(draft);
     if (!service || !Number.isFinite(start)) return {ok: false, reason: "invalid"};
-    if (start <= time) return {ok: false, reason: "past"};
     const schedule = deriveAppointments(current.slots, current.reservations, servicesRef.current, time);
-    const conflict = findAppointmentConflict({...draft, duration: service.duration}, schedule, existing?.id);
-    if (conflict) return {ok: false, reason: "conflict", conflict};
+    const appointment = schedule.find((item) => item.slotId === draft.id);
+    if (!validCapacity(service.serviceType, draft.capacity)) return {ok: false, reason: "invalidCapacity"};
+    if (appointment?.occupiedPlaces) {
+      if (appointment.serviceType !== "group" || appointment.serviceId !== draft.serviceId
+        || appointment.date !== draft.date || appointment.time !== draft.time) return {ok: false, reason: "occupied"};
+      if (draft.capacity < appointment.occupiedPlaces) return {ok: false, reason: "belowOccupancy", minimum: appointment.occupiedPlaces};
+    } else {
+      if (start <= time || (existing && appointmentStart(existing) <= time)) return {ok: false, reason: "past"};
+      const conflict = findAppointmentConflict({...draft, duration: service.duration}, schedule, existing?.id);
+      if (conflict) return {ok: false, reason: "conflict", conflict};
+    }
     const slot = {...draft, id: existing?.id ?? `example-added-${++slotSequence.current}`};
     commitBookings({...current, slots: existing ? current.slots.map((item) => item.id === slot.id ? slot : item) : [...current.slots, slot]});
     return {ok: true};
@@ -222,7 +235,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
   function removeSlot(id: string) {
     const current = bookingsRef.current;
     const slot = current.slots.find((item) => item.id === id);
-    if (!slot || blockingReservationForSlot(current.reservations, slot, Date.now())) return false;
+    if (!slot || activeReservationsForSlot(current.reservations, id, Date.now()).length) return false;
     commitBookings({...current, slots: current.slots.filter((item) => item.id !== id)});
     return true;
   }
@@ -231,23 +244,27 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     const current = bookingsRef.current;
     const time = Date.now();
     const service = servicesRef.current.find((item) => item.id === selection.serviceId && item.active);
-    const slot = current.slots.find((item) => (
-      item.serviceId === selection.serviceId && item.date === selection.date && item.time === selection.time
-    ));
-    if (!service || !slot || !(appointmentStart(slot) > time) || blockingReservationForSlot(current.reservations, slot, time)) return null;
     const schedule = deriveAppointments(current.slots, current.reservations, servicesRef.current, time);
-    if (findAppointmentConflict({...selection, duration: service.duration}, schedule, slot.id)) return null;
+    const slot = schedule.find((item) => item.slotId === selection.slotId);
+    if (!service || !slot?.bookable || slot.serviceId !== service.id || slot.date !== selection.date || slot.time !== selection.time) return null;
+    const {participantCount} = selection;
+    if (!validParticipantCount(service.serviceType, participantCount, slot.availablePlaces)) return null;
+    if (findAppointmentConflict(slot, schedule, slot.slotId)) return null;
 
-    const requiresPayment = service.priceCents > 0;
+    const price = bookingPrice(service, participantCount);
+    const requiresPayment = price.totalPriceCents > 0;
     if (requiresPayment && (!method || !settings.methods[method])) return null;
 
-    const status: ReservationStatus = requiresPayment && method === "card" ? "confirmed" : "pending";
-    const reservation: DemoReservation = {
-      ...selection, slotId: slot.id, reference: `DEMO-${nextId.current++}`, status,
-      serviceName: {...service.name}, priceCents: service.priceCents, duration: service.duration,
-      history: [{status, changedAt: new Date().toISOString()}],
+    const snapshot = {
+      slotId: slot.slotId, date: slot.date, time: slot.time, serviceId: service.id,
+      participantCount, participantTerm: service.participantTerm, ...price,
+      reference: `DEMO-${nextId.current++}`,
+      serviceName: {...service.name}, duration: slot.duration,
     };
-    const payment = requiresPayment && method ? paymentFromBooking(reservation, method) : null;
+    const changedAt = new Date(time).toISOString();
+    const payment = requiresPayment && method ? paymentFromBooking(snapshot, method, changedAt) : null;
+    const status: ReservationStatus = payment?.status === "paid" ? "confirmed" : "pending";
+    const reservation: DemoReservation = {...snapshot, status, history: [{status, changedAt}]};
     commitBookings({
       ...current,
       reservations: [reservation, ...current.reservations],
@@ -282,8 +299,12 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     };
     const nextReservations = current.reservations.map((item) => item.reference === reference ? nextReservation : item);
     let nextSlots = current.slots;
-    let outcome: "released" | "removed" | "unavailable" | null = null;
-    if (status !== "confirmed") {
+    let outcome: "released" | "removed" | "unavailable" | "retained" | null = null;
+    if (status !== "confirmed" && activeReservationsForSlot(nextReservations, reservation.slotId, time).length) {
+      // Even a stale remove request must leave the other customers' interval intact.
+      if (disposition === "remove") return {ok: false, reason: "invalidTransition"};
+      outcome = "retained";
+    } else if (status !== "confirmed") {
       const slot = current.slots.find((item) => item.id === reservation.slotId);
       const service = servicesRef.current.find((item) => item.id === slot?.serviceId);
       const canRelease = slot && service && appointmentStart(slot) > time

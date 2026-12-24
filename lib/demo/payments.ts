@@ -23,6 +23,7 @@ export type DemoPayment = {
   customer: string | null;
   serviceId: string;
   serviceName: ServiceText;
+  participantCount: number;
   date: string;
   time: string;
   priceCents: number;
@@ -59,15 +60,17 @@ export function setExampleStatus(payment: DemoPayment, status: PaymentStatus, ch
   };
 }
 
-export function paymentFromBooking(reservation: DemoReservation, method: PaymentMethod): DemoPayment {
-  const {reference, serviceId, serviceName, date, time, priceCents} = reservation;
+type PaymentBooking = Pick<DemoReservation, "reference" | "serviceId" | "serviceName" | "date" | "time" | "participantCount" | "totalPriceCents">;
+
+export function paymentFromBooking(reservation: PaymentBooking, method: PaymentMethod, changedAt: string): DemoPayment {
+  const {reference, serviceId, serviceName, date, time, participantCount, totalPriceCents: priceCents} = reservation;
   const status = method === "appointment" ? "unpaid" : "paid";
   return {
-    reference, serviceId, serviceName, date, time, priceCents, method, customer: null,
+    reference, serviceId, serviceName, date, time, participantCount, priceCents, method, customer: null,
     status,
     receivedCents: status === "paid" ? priceCents : 0,
     refundedCents: 0,
-    history: [{status, changedAt: new Date().toISOString()}],
+    history: [{status, changedAt}],
   };
 }
 
@@ -81,24 +84,23 @@ export function seedDemoPayments(today: string) {
     {customer: "Tim Vzorec", service: seedServices[0], method: "appointment", status: "cancelled"},
   ] as const;
 
+  // Keep the independent ledger examples outside the seeded appointment schedule.
   const standalone = examples.map((item, index) => {
+    const date = addDays(today, index - 10);
     const payment: DemoPayment = {
       reference: `DEMO-${firstDemoPaymentId + index}`, customer: item.customer, serviceId: item.service.id,
-      serviceName: item.service.name, date: addDays(today, index + 1), time: sampleTimesFor(item.service.id)[0], priceCents: item.service.priceCents,
-      method: item.method, status: "unpaid", receivedCents: 0, refundedCents: 0,
-      history: [{status: "unpaid", changedAt: `${today}T08:00:00.000Z`}],
+      serviceName: item.service.name, date, time: sampleTimesFor(item.service.id)[0], priceCents: item.service.priceCents,
+      participantCount: 1, method: item.method, status: "unpaid", receivedCents: 0, refundedCents: 0,
+      history: [{status: "unpaid", changedAt: `${date}T08:00:00.000Z`}],
     };
     return item.status === "refunded"
-      ? setExampleStatus(setExampleStatus(payment, "paid", `${today}T09:00:00.000Z`), "refunded", `${today}T10:00:00.000Z`)
-      : setExampleStatus(payment, item.status, `${today}T09:00:00.000Z`);
+      ? setExampleStatus(setExampleStatus(payment, "paid", `${date}T09:00:00.000Z`), "refunded", `${date}T10:00:00.000Z`)
+      : setExampleStatus(payment, item.status, `${date}T09:00:00.000Z`);
   });
-  const linked = seedDemoReservations(today).map((reservation) => {
+  const linked = seedDemoReservations(today).filter((reservation) => reservation.totalPriceCents > 0).map((reservation) => {
     const paid = reservation.status === "confirmed" || reservation.status === "cancelled";
-    const payment: DemoPayment = {
-      ...paymentFromBooking(reservation, paid ? "card" : "appointment"),
-      history: [{status: paid ? "paid" : "unpaid", changedAt: reservation.history[0].changedAt}],
-    };
-    return reservation.status === "cancelled" ? setExampleStatus(payment, "refunded", `${today}T10:00:00.000Z`) : payment;
+    const payment = paymentFromBooking(reservation, paid ? "card" : "appointment", reservation.history[0].changedAt);
+    return reservation.status === "cancelled" ? setExampleStatus(payment, "refunded", reservation.history.at(-1)!.changedAt) : payment;
   });
   return [...linked, ...standalone];
 }
