@@ -1,23 +1,23 @@
 "use client";
 
-import {Banknote, CalendarDays, CircleCheck, Clock3, RotateCcw, Wallet, X} from "lucide-react";
-import {useLocale, useTranslations} from "next-intl";
-import {useEffect, useRef, useState} from "react";
+import { Banknote, CalendarDays, CircleCheck, Clock3, RotateCcw, Wallet, X } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
 
-import {PaymentStatusBadge} from "@/components/admin/payment-status-badge";
-import {ReservationStatusBadge, useReservationActions} from "@/components/admin/reservation-actions";
-import {useDemo} from "@/components/demo/demo-provider";
-import {buttonStyles} from "@/components/ui/button-styles";
-import {SelectField} from "@/components/ui/select-field";
-import {Link} from "@/i18n/navigation";
-import {appointmentRange, appointmentTimeLabel, businessTimestamp, displayDate, isActiveReservation, type DemoReservation} from "@/lib/demo/data";
+import { PaymentStatusBadge } from "@/components/admin/payment-status-badge";
+import { ReservationStatusBadge, useReservationActions } from "@/components/admin/reservation-actions";
+import { useDemo } from "@/components/demo/demo-provider";
+import { buttonStyles } from "@/components/ui/button-styles";
+import { SelectField } from "@/components/ui/select-field";
+import { Link } from "@/i18n/navigation";
+import { appointmentRange, appointmentTimeLabel, businessTimestamp, displayDate, isActiveReservation, type DemoReservation } from "@/lib/demo/data";
 import {
   availablePaymentAction, euros, outstandingCents, paymentMethods, paymentMetrics, paymentStatuses,
   type DemoPayment, type PaymentAction,
 } from "@/lib/demo/payments";
 
 export function DemoPayments() {
-  const {records, reservations} = useDemo();
+  const { records, reservations } = useDemo();
   const recordsHeading = useRef<HTMLHeadingElement>(null);
   const t = useTranslations("Payments");
   const locale = useLocale();
@@ -33,32 +33,32 @@ export function DemoPayments() {
   ));
   const totals = paymentMetrics(records, reservations);
   const metrics = [
-    {label: "revenueMetric", value: euros(totals.revenue, locale), icon: Banknote},
-    {label: "outstanding", value: euros(totals.outstanding, locale), icon: Wallet},
-    {label: "refundMetric", value: euros(totals.refunds, locale), icon: RotateCcw},
-    {label: "paidMetric", value: totals.paid, icon: CircleCheck},
-    {label: "unpaidMetric", value: totals.unpaid, icon: CalendarDays},
-    {label: "pendingMetric", value: totals.pending, icon: Clock3},
+    { label: "revenueMetric", value: euros(totals.revenue, locale), icon: Banknote },
+    { label: "outstanding", value: euros(totals.outstanding, locale), icon: Wallet },
+    { label: "refundMetric", value: euros(totals.refunds, locale), icon: RotateCcw },
+    { label: "paidMetric", value: totals.paid, icon: CircleCheck },
+    { label: "unpaidMetric", value: totals.unpaid, icon: CalendarDays },
+    { label: "pendingMetric", value: totals.pending, icon: Clock3 },
   ] as const;
   const headers = ["bookingReference", "customer", "service", "appointmentDate", "amount", "method", "status", "actions"] as const;
 
   function rowValues(payment: DemoPayment) {
     return [
       payment.reference,
-      payment.customer ?? t("visitor", {reference: payment.reference}),
+      payment.customer ?? t("visitor", { reference: payment.reference }),
       payment.serviceName[locale === "sl" ? "sl" : "en"],
       displayDate(payment.date, locale),
       euros(payment.priceCents, locale),
       t(payment.method),
       <PaymentStatusBadge key="status" status={payment.status} />,
-      <button aria-label={t("detailsFor", {reference: payment.reference})} className="min-h-11 rounded-lg px-2 text-sm font-semibold underline decoration-[#c9a96e] underline-offset-4 hover:bg-[#f3e5d2]" key="actions" onClick={() => setSelected(payment.reference)} type="button">{t("details")}</button>,
+      <button aria-label={t("detailsFor", { reference: payment.reference })} className="min-h-11 rounded-lg px-2 text-sm font-semibold underline decoration-[#c9a96e] underline-offset-4 hover:bg-[#f3e5d2]" key="actions" onClick={() => setSelected(payment.reference)} type="button">{t("details")}</button>,
     ];
   }
 
   return (
     <div className="space-y-5">
       <section aria-label={t("metricsTitle")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {metrics.map(({label, value, icon: Icon}) => (
+        {metrics.map(({ label, value, icon: Icon }) => (
           <div className="demo-panel flex items-start gap-3" key={label}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#f3e5d2]"><Icon aria-hidden="true" size={18} /></span>
             <div className="min-w-0">
@@ -93,9 +93,9 @@ export function DemoPayments() {
             <span className="field-label">{t("appointmentDate")}</span>
             <input className="field-input min-w-0" onChange={(event) => setDate(event.target.value)} type="date" value={date} />
           </label>
-          <button className={buttonStyles("secondary")} disabled={!method && !status && !date} onClick={() => {setMethod(""); setStatus(""); setDate("");}} type="button">{t("clearFilters")}</button>
+          <button className={buttonStyles("secondary")} disabled={!method && !status && !date} onClick={() => { setMethod(""); setStatus(""); setDate(""); }} type="button">{t("clearFilters")}</button>
         </div>
-        <p aria-live="polite" className="mb-4 mt-4 text-sm text-[#68584d]">{t("filterCount", {count: filtered.length})}</p>
+        <p aria-live="polite" className="mb-4 mt-4 text-sm text-[#68584d]">{t("filterCount", { count: filtered.length })}</p>
         {filtered.length > 0 && (
           <>
             <div className="hidden overflow-x-auto xl:block">
@@ -148,17 +148,17 @@ export function DemoPayments() {
   );
 }
 
-function PaymentDetails({payment, reservation, onClose}: {
+function PaymentDetails({ payment, reservation, onClose }: {
   payment: DemoPayment; reservation?: DemoReservation; onClose: () => void;
 }) {
   const t = useTranslations("Payments");
   const capacity = useTranslations("Capacity");
   const locale = useLocale();
-  const {now, confirmPaymentAction} = useDemo();
+  const { now, confirmPaymentAction } = useDemo();
   const cancellation = useReservationActions();
   const dialog = useRef<HTMLDialogElement>(null);
   const summary = useRef<HTMLDivElement>(null);
-  const [confirmation, setConfirmation] = useState<{action: PaymentAction; amount: number}>();
+  const [confirmation, setConfirmation] = useState<{ action: PaymentAction; amount: number }>();
   const [failed, setFailed] = useState(false);
   const action = availablePaymentAction(payment, reservation);
   const active = reservation && isActiveReservation(reservation, now);
@@ -169,9 +169,9 @@ function PaymentDetails({payment, reservation, onClose}: {
   const appointment = reservation ?? payment;
   const time = reservation ? appointmentRange(reservation, locale) : appointmentTimeLabel(payment);
   const balances = [
-    {label: "received", cents: payment.receivedCents},
-    {label: "refundedAmount", cents: payment.refundedCents},
-    {label: "outstanding", cents: outstandingCents(payment, reservation)},
+    { label: "received", cents: payment.receivedCents },
+    { label: "refundedAmount", cents: payment.refundedCents },
+    { label: "outstanding", cents: outstandingCents(payment, reservation) },
   ] as const;
   const awaitingApproval = payment.status === "unpaid" && reservation?.status === "pending";
   const statusMessages = {
@@ -200,7 +200,7 @@ function PaymentDetails({payment, reservation, onClose}: {
 
   return (
     <>
-      <dialog aria-labelledby="payment-title" aria-describedby="payment-reference" className="payment-detail fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 text-[#493426] shadow-xl backdrop:bg-[#38271e]/65 sm:p-7" onCancel={(event) => {event.preventDefault(); close();}} ref={dialog}>
+      <dialog aria-labelledby="payment-title" aria-describedby="payment-reference" className="payment-detail fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-3xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 text-[#493426] shadow-xl backdrop:bg-[#38271e]/65 sm:p-7" onCancel={(event) => { event.preventDefault(); close(); }} ref={dialog}>
         <header className="mb-4 flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="break-words font-serif text-3xl" id="payment-title">{t("detailsTitle")}</h2>
@@ -220,7 +220,7 @@ function PaymentDetails({payment, reservation, onClose}: {
           <p className={`mt-2 text-sm leading-6 ${payment.status === "paid" ? "font-semibold text-[#395136]" : "text-[#68584d]"}`} role="status">{t(statusMessages[payment.status])}</p>
           {awaitingApproval && <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline decoration-[#c9a96e] underline-offset-4" href="/admin/bookings">{t("openReservations")}</Link>}
           <dl className="mt-3 grid gap-2 border-t border-[#493426]/12 pt-3 text-sm sm:grid-cols-3">
-            {balances.map(({label, cents}) => (
+            {balances.map(({ label, cents }) => (
               <div className="flex min-w-0 flex-wrap justify-between gap-x-2 sm:block" key={label}>
                 <dt className="text-[#68584d]">{t(label)}</dt>
                 <dd className="break-words font-semibold tabular-nums">{euros(cents, locale)}</dd>
@@ -230,7 +230,7 @@ function PaymentDetails({payment, reservation, onClose}: {
         </div>
 
         <dl className="my-5 grid gap-x-5 gap-y-3 break-words text-sm sm:grid-cols-2">
-          <div><dt className="text-[#68584d]">{t("customer")}</dt><dd className="font-semibold">{payment.customer ?? t("visitor", {reference: payment.reference})}</dd></div>
+          <div><dt className="text-[#68584d]">{t("customer")}</dt><dd className="font-semibold">{payment.customer ?? t("visitor", { reference: payment.reference })}</dd></div>
           <div><dt className="text-[#68584d]">{t("method")}</dt><dd className="font-semibold">{t(payment.method)}</dd></div>
           <div><dt className="text-[#68584d]">{t("service")}</dt><dd className="font-semibold">{appointment.serviceName[locale === "sl" ? "sl" : "en"]}</dd></div>
           <div><dt className="text-[#68584d]">{t("appointmentDate")}</dt><dd className="font-semibold">{displayDate(appointment.date, locale)} · {time}</dd></div>
@@ -241,7 +241,7 @@ function PaymentDetails({payment, reservation, onClose}: {
               <dt className="text-[#68584d]">{capacity(reservation.pricingMode)}</dt>
               <dd className="font-semibold tabular-nums">{reservation.pricingMode === "perParticipant"
                 ? `${count} × ${euros(reservation.unitPriceCents, locale)} = ${amount}`
-                : t("fixedPrice", {participants: capacity("participantsCount", {count}), amount: euros(reservation.unitPriceCents, locale)})}</dd>
+                : t("fixedPrice", { participants: capacity("participantsCount", { count }), amount: euros(reservation.unitPriceCents, locale) })}</dd>
             </div>
           </>}
         </dl>
@@ -261,17 +261,23 @@ function PaymentDetails({payment, reservation, onClose}: {
         {failed && <p className="mt-4 rounded-xl bg-[#f8e6df] p-3 text-sm text-[#842f22]" role="alert">{t("actionFailed")}</p>}
         {cancellation.feedback && <div className="mt-4">{cancellation.feedback}</div>}
         {action === "markAppointmentPaymentReceived" && (
-          <button className={`${buttonStyles()} mt-5 w-full sm:w-auto`} onClick={() => setConfirmation({action, amount: total})} type="button">{t("markPaid")}</button>
+          <button className={`${buttonStyles()} mt-5 w-full sm:w-auto`} onClick={() => setConfirmation({ action, amount: total })} type="button">{t("markPaid")}</button>
         )}
         {action === "refundPayment" && (
           <div className="mt-5 grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               {active && <p className="flex-1 basis-56 text-sm leading-6 text-[#68584d]">{t("keepReservationHint")}</p>}
-              <button className={buttonStyles("secondary")} onClick={() => setConfirmation({action, amount: total})} type="button">{t(active ? "refundOnly" : "refundPayment")}</button>
+              <button className={buttonStyles("secondary")} onClick={() => setConfirmation({ action, amount: total })} type="button">{t(active ? "refundOnly" : "refundPayment")}</button>
             </div>
             {canCancel && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#493426]/12 pt-3">
               <p className="flex-1 basis-56 text-sm leading-6 text-[#68584d]">{t("cancelAndRefundHint")}</p>
-              <button className={`${buttonStyles("secondary")} text-[#842f22]`} onClick={() => cancellation.request(reservation, "cancelled")} type="button">{t("cancelAndRefund")}</button>
+              <button
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-red-300 bg-red-50 px-5 py-3 text-sm font-medium text-red-800 transition hover:border-red-400 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                onClick={() => cancellation.request(reservation, "cancelled")}
+                type="button"
+              >
+                {t("cancelAndRefund")}
+              </button>
             </div>}
           </div>
         )}
@@ -289,7 +295,7 @@ function PaymentDetails({payment, reservation, onClose}: {
   );
 }
 
-function PaymentConfirmation({action, amount, active, onCancel, onConfirm}: {
+function PaymentConfirmation({ action, amount, active, onCancel, onConfirm }: {
   action: PaymentAction; amount: string; active: boolean; onCancel: () => void; onConfirm: () => void;
 }) {
   const t = useTranslations("Payments");
@@ -308,8 +314,8 @@ function PaymentConfirmation({action, amount, active, onCancel, onConfirm}: {
   }
 
   return (
-    <dialog aria-labelledby="payment-confirm-title" aria-describedby="payment-confirm-description" className="payment-detail fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl border border-[#c9a96e]/45 bg-[#fffaf3] p-5 text-[#493426] shadow-xl backdrop:bg-[#38271e]/65 sm:p-7" onCancel={(event) => {event.preventDefault(); finish(false);}} ref={dialog}>
-      <h2 className="font-serif text-2xl" id="payment-confirm-title">{t(refund ? "refundQuestion" : "receiptQuestion", {amount})}</h2>
+    <dialog aria-labelledby="payment-confirm-title" aria-describedby="payment-confirm-description" className="payment-detail fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl border border-[#c9a96e]/45 bg-[#fffaf3] p-5 text-[#493426] shadow-xl backdrop:bg-[#38271e]/65 sm:p-7" onCancel={(event) => { event.preventDefault(); finish(false); }} ref={dialog}>
+      <h2 className="font-serif text-2xl" id="payment-confirm-title">{t(refund ? "refundQuestion" : "receiptQuestion", { amount })}</h2>
       <p className="mt-3 text-sm leading-6 text-[#68584d]" id="payment-confirm-description">
         {refund && active && <span className="block">{t("keepReservationHint")}</span>}
         {t("detailsNotice")}
