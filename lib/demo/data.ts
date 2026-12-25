@@ -274,7 +274,9 @@ export function demoSlotsFor(today: string, service: DemoService) {
 }
 
 export function initialAdminSlots(today: string) {
-  const result: DemoSlot[] = [];
+  const result: DemoSlot[] = [
+    {id: "example-harmony-1030", date: addDays(today, 10), time: "10:30", serviceId: "harmony", capacity: 1},
+  ];
   for (const {slotId, date, time, serviceId} of seedDemoReservations(today)) {
     if (result.some((slot) => slot.id === slotId)) continue;
     const service = initialServices.find((item) => item.id === serviceId)!;
