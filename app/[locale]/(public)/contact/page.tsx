@@ -2,7 +2,7 @@ import { Clock3, Mail, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 
-import { ContactDemo } from "@/components/contact/contact-demo";
+import { ContactForm } from "@/components/contact/contact-form";
 import { PageHero } from "@/components/layout/page-hero";
 import type { AppLocale } from "@/i18n/routing";
 import { localizedMetadata } from "@/lib/metadata";
@@ -45,7 +45,7 @@ export default async function ContactPage({ params }: ContactPageProps) {
               })}
             </dl>
           </div>
-          <ContactDemo />
+          <ContactForm />
         </div>
       </section>
     </>
