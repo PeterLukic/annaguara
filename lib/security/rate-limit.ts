@@ -4,12 +4,19 @@ type RateLimitEntry = {
 };
 
 const attempts = new Map<string, RateLimitEntry>();
+let nextCleanupAt = 0;
 
 export function checkRateLimit(
   key: string,
   options: {limit: number; windowMs: number},
 ): {allowed: boolean; retryAfterSeconds: number} {
   const now = Date.now();
+  if (now >= nextCleanupAt) {
+    for (const [entryKey, entry] of attempts) {
+      if (entry.resetAt <= now) attempts.delete(entryKey);
+    }
+    nextCleanupAt = now + options.windowMs;
+  }
   const current = attempts.get(key);
 
   if (!current || current.resetAt <= now) {

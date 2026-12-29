@@ -10,11 +10,8 @@
 
 # Local environment files (the example is intentionally tracked)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.example
+.env.*
+!.env.example
 
 # Logs and package-manager noise
 npm-debug.log*
