@@ -1,6 +1,7 @@
 import {routing} from "@/i18n/routing";
 import {validCapacity} from "@/lib/demo/capacity";
 import {catalogImageDataError, isCatalogDuration, isCatalogPrice, type CatalogImageError} from "@/lib/demo/catalog-fields";
+import {isStoredServiceImage} from "@/lib/services/images";
 import {seedServices, type ServiceDraft} from "@/lib/demo/services";
 
 export const serviceTextFields = ["name", "shortDescription", "fullDescription"] as const;
@@ -32,7 +33,7 @@ export function validateServiceDraft(draft: ServiceDraft) {
   }
 
   const image = draft.image?.trim();
-  if (image && image !== defaultServiceImage && !seedServices.some((service) => image === service.image)) {
+  if (image && !isStoredServiceImage(image) && image !== defaultServiceImage && !seedServices.some((service) => image === service.image)) {
     const imageError = catalogImageDataError(image);
     if (imageError) errors.image = imageError;
   }

@@ -2,6 +2,9 @@ import type {Metadata} from "next";
 import {notFound} from "next/navigation";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 
+import {ServiceScope} from "@/components/demo/demo-provider";
+import {getAdministrativeServices} from "@/lib/services/catalog";
+import {servicesDataMode} from "@/lib/services/mode";
 import {AdminDemoSection} from "@/components/admin/admin-demo-section";
 import {AdminDemoShell} from "@/components/admin/admin-demo-shell";
 import {requireStaff} from "@/lib/admin/access";
@@ -25,5 +28,20 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
   await requireStaff(locale, section);
   const {date} = section === "availability" ? await searchParams : {};
   const initialDate = typeof date === "string" && validDateKey(date) ? date : undefined;
-  return <AdminDemoShell><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>;
+  const independent = ["meditations", "meditation-sales", "gallery", "settings"].includes(section);
+  const catalog = servicesDataMode() === "demo" ? undefined
+    : independent ? [] : await getAdministrativeServices().catch(() => null);
+  if (catalog === null) {
+    const t = await getTranslations({locale, namespace: "Services"});
+    return (
+      <ServiceScope catalog={[]} unavailable>
+        <AdminDemoShell><p className="demo-panel" role="alert">{t("unavailable")}</p></AdminDemoShell>
+      </ServiceScope>
+    );
+  }
+  return (
+    <ServiceScope catalog={catalog}>
+      <AdminDemoShell><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>
+    </ServiceScope>
+  );
 }

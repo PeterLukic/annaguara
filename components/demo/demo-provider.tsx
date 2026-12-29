@@ -34,6 +34,8 @@ const DemoContext = createContext<{
   today: string;
   now: number;
   services: DemoService[];
+  persistentServices: boolean;
+  catalogUnavailable: boolean;
   saveService: (service: ServiceDraft, id?: string) => boolean;
   checkServiceDuration: (id: string, duration: number) => AppointmentConflict | undefined;
   removeService: (id: string) => boolean;
@@ -74,7 +76,7 @@ function currentMinute() {
   return Math.floor(Date.now() / 60000) * 60000;
 }
 
-export function DemoProvider({children, today: seedDate}: {children: ReactNode; today: string}) {
+function useDemoStore(seedDate: string) {
   const now = useSyncExternalStore(subscribeClock, currentMinute, () => appointmentStart({date: seedDate, time: "00:00"}));
   const today = todayInLjubljana(new Date(now));
   const [services, setServices] = useState(initialServices);
@@ -82,19 +84,42 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
   const [meditations, setMeditations] = useState(() => assignMeditationPositions([...demoMeditations].sort((a, b) => a.displayOrder - b.displayOrder)));
   const [meditationSales, setMeditationSales] = useState<MeditationSale[]>([]);
   const unlockedMeditationIds = new Set(meditationSales.filter((sale) => sale.status === "paid").map((sale) => sale.meditationId));
-  const slotSequence = useRef(0);
-  const serviceSequence = useRef(0);
-  const meditationSequence = useRef(0);
-  const meditationSaleSequence = useRef(0);
+  const slotSequenceRef = useRef(0);
+  const serviceSequenceRef = useRef(0);
+  const meditationSequenceRef = useRef(0);
+  const meditationSaleSequenceRef = useRef(0);
   const [settings, setSettings] = useState(initialPaymentSettings);
   const [bookings, setBookings] = useState(() => ({
     slots: initialAdminSlots(seedDate),
     reservations: seedDemoReservations(seedDate), records: seedDemoPayments(seedDate),
   }));
   const bookingsRef = useRef(bookings);
+  const nextIdRef = useRef(firstDemoPaymentId + bookings.records.filter((payment) => /^DEMO-\d+$/.test(payment.reference)).length);
+  return {today, now, services, setServices, servicesRef, meditations, setMeditations, meditationSales, setMeditationSales,
+    unlockedMeditationIds, slotSequenceRef, serviceSequenceRef, meditationSequenceRef, meditationSaleSequenceRef, settings, setSettings,
+    bookings, setBookings, bookingsRef, nextIdRef};
+}
+
+const SharedDemo = createContext<ReturnType<typeof useDemoStore> | null>(null);
+
+export function DemoProvider({children, today}: {children: ReactNode; today: string}) {
+  const store = useDemoStore(today);
+  return <SharedDemo.Provider value={store}>{children}</SharedDemo.Provider>;
+}
+
+// Both route groups share the same in-tab booking ledger, with a catalog scoped to the viewer.
+export function ServiceScope({children, catalog, unavailable = false}: {
+  children: ReactNode; catalog?: DemoService[]; unavailable?: boolean;
+}) {
+  const store = useContext(SharedDemo);
+  if (!store) throw new Error("Missing demo store");
+  const {today, now, setServices, servicesRef, meditations, setMeditations, meditationSales, setMeditationSales,
+    unlockedMeditationIds, slotSequenceRef, serviceSequenceRef, meditationSequenceRef, meditationSaleSequenceRef, settings, setSettings,
+    bookings, setBookings, bookingsRef, nextIdRef} = store;
+  const services = catalog ?? store.services;
+  const currentServices = () => catalog ?? servicesRef.current;
   const {slots, reservations, records} = bookings;
   const appointments = deriveAppointments(slots, reservations, services, now);
-  const nextId = useRef(firstDemoPaymentId + records.filter((payment) => /^DEMO-\d+$/.test(payment.reference)).length);
 
   function commitBookings(next: typeof bookings) {
     bookingsRef.current = next;
@@ -102,6 +127,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
   }
 
   function serviceInUse(id: string) {
+    if (catalog && initialServices.some(service => service.id === id)) return true;
     const current = bookingsRef.current;
     return current.slots.some((slot) => slot.serviceId === id && appointmentStart(slot) > Date.now())
       || current.reservations.some((reservation) => reservation.serviceId === id && isActiveReservation(reservation, Date.now()));
@@ -109,17 +135,17 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
 
   function checkServiceDuration(id: string, duration: number) {
     const current = bookingsRef.current;
-    return serviceDurationConflict(id, duration, deriveAppointments(current.slots, current.reservations, servicesRef.current, Date.now()));
+    return serviceDurationConflict(id, duration, deriveAppointments(current.slots, current.reservations, currentServices(), Date.now()));
   }
 
   function saveService(draft: ServiceDraft, id?: string) {
-    if (Object.keys(validateServiceDraft(draft)).length) return false;
+    if (catalog || Object.keys(validateServiceDraft(draft)).length) return false;
     const existing = servicesRef.current.find((service) => service.id === id);
     if (id && !existing) return false;
     if (existing && existing.serviceType !== draft.serviceType && serviceInUse(existing.id)) return false;
     if (existing && existing.duration !== draft.duration && checkServiceDuration(existing.id, draft.duration)) return false;
 
-    const serviceId = id ?? `example-service-${++serviceSequence.current}`;
+    const serviceId = id ?? `example-service-${++serviceSequenceRef.current}`;
     const cleaned = {...draft};
     for (const field of serviceTextFields) {
       cleaned[field] = {sl: draft[field].sl.trim(), en: draft[field].en.trim()};
@@ -139,7 +165,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
   }
 
   function removeService(id: string) {
-    if (serviceInUse(id)) return false;
+    if (catalog || serviceInUse(id)) return false;
     const next = servicesRef.current.filter((service) => service.id !== id).map((service, index) => (
       service.order === index + 1 ? service : {...service, order: index + 1}
     ));
@@ -156,7 +182,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
 
     const item: Meditation = {
       ...draft,
-      id: id ?? `demo-meditation-${++meditationSequence.current}`,
+      id: id ?? `demo-meditation-${++meditationSequenceRef.current}`,
       cover: draft.cover ?? existing?.cover ?? defaultMeditationCover,
       audio: draft.audio ?? existing?.audio,
     };
@@ -185,7 +211,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     if (unlockedMeditationIds.has(id)) return true;
 
     const sale: MeditationSale = {
-      reference: `MED-DEMO-${++meditationSaleSequence.current}`,
+      reference: `MED-DEMO-${++meditationSaleSequenceRef.current}`,
       meditationId: id,
       title: {...item.title},
       email: checkout.data.email,
@@ -212,10 +238,10 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     const time = Date.now();
     const existing = current.slots.find((item) => item.id === draft.id);
     if (draft.id && !existing) return {ok: false, reason: "notFound"};
-    const service = servicesRef.current.find((item) => item.id === draft.serviceId && (item.active || existing?.serviceId === item.id));
+    const service = currentServices().find((item) => item.id === draft.serviceId && (item.active || existing?.serviceId === item.id));
     const start = appointmentStart(draft);
     if (!service || !Number.isFinite(start)) return {ok: false, reason: "invalid"};
-    const schedule = deriveAppointments(current.slots, current.reservations, servicesRef.current, time);
+    const schedule = deriveAppointments(current.slots, current.reservations, currentServices(), time);
     const appointment = schedule.find((item) => item.slotId === draft.id);
     if (!validCapacity(service.serviceType, draft.capacity)) return {ok: false, reason: "invalidCapacity"};
     if (appointment?.occupiedPlaces) {
@@ -227,7 +253,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
       const conflict = findAppointmentConflict({...draft, duration: service.duration}, schedule, existing?.id);
       if (conflict) return {ok: false, reason: "conflict", conflict};
     }
-    const slot = {...draft, id: existing?.id ?? `example-added-${++slotSequence.current}`};
+    const slot = {...draft, id: existing?.id ?? `example-added-${++slotSequenceRef.current}`};
     commitBookings({...current, slots: existing ? current.slots.map((item) => item.id === slot.id ? slot : item) : [...current.slots, slot]});
     return {ok: true};
   }
@@ -243,8 +269,8 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
   function addReservation(selection: ReservationSelection, method: PaymentMethod | null) {
     const current = bookingsRef.current;
     const time = Date.now();
-    const service = servicesRef.current.find((item) => item.id === selection.serviceId && item.active);
-    const schedule = deriveAppointments(current.slots, current.reservations, servicesRef.current, time);
+    const service = currentServices().find((item) => item.id === selection.serviceId && item.active);
+    const schedule = deriveAppointments(current.slots, current.reservations, currentServices(), time);
     const slot = schedule.find((item) => item.slotId === selection.slotId);
     if (!service || !slot?.bookable || slot.serviceId !== service.id || slot.date !== selection.date || slot.time !== selection.time) return null;
     const {participantCount} = selection;
@@ -258,7 +284,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
     const snapshot = {
       slotId: slot.slotId, date: slot.date, time: slot.time, serviceId: service.id,
       participantCount, participantTerm: service.participantTerm, ...price,
-      reference: `DEMO-${nextId.current++}`,
+      reference: `DEMO-${nextIdRef.current++}`,
       serviceName: {...service.name}, duration: slot.duration,
     };
     const changedAt = new Date(time).toISOString();
@@ -310,9 +336,9 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
       outcome = "retained";
     } else if (status !== "confirmed") {
       const slot = current.slots.find((item) => item.id === reservation.slotId);
-      const service = servicesRef.current.find((item) => item.id === slot?.serviceId);
+      const service = currentServices().find((item) => item.id === slot?.serviceId);
       const canRelease = slot && service && appointmentStart(slot) > time
-        && !findAppointmentConflict({...slot, duration: service.duration}, deriveAppointments(current.slots, nextReservations, servicesRef.current, time), slot.id);
+        && !findAppointmentConflict({...slot, duration: service.duration}, deriveAppointments(current.slots, nextReservations, currentServices(), time), slot.id);
       if (disposition === "remove" || !canRelease) {
         nextSlots = current.slots.filter((item) => item.id !== reservation.slotId);
         outcome = disposition === "remove" ? "removed" : "unavailable";
@@ -344,7 +370,7 @@ export function DemoProvider({children, today: seedDate}: {children: ReactNode; 
 
   return (
     <DemoContext.Provider value={{
-      today, now, services, saveService, checkServiceDuration, removeService, serviceInUse, appointments, saveSlot, removeSlot,
+      today, now, services, persistentServices: !!catalog, catalogUnavailable: unavailable, saveService, checkServiceDuration, removeService, serviceInUse, appointments, saveSlot, removeSlot,
       meditations, saveMeditation, removeMeditation,
       meditationSales, unlockedMeditationIds, purchaseMeditation, refundMeditation,
       settings, setSettings, reservations, records, addReservation, updateReservationStatus, confirmPaymentAction,

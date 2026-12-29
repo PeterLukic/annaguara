@@ -6,6 +6,7 @@ The application branch `qa` feeds the QA Vercel Preview. Use the branch deployme
 |---|---|---|---|
 | `APP_ENV` | `local` (default) | `qa` | `production` |
 | `DATA_MODE` | `demo` (default) | `demo` | `demo` in this release |
+| `SERVICES_DATA_MODE` | `demo` (default) | `supabase` after the Phase C migrations and seed | `demo` pending release approval |
 | `EMAIL_MODE` | `capture` (default) | `capture` | `live` for explicitly enabled contact delivery |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | `https://annaguara-git-qa-kjc8.vercel.app` | Approved canonical HTTPS origin |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Local or approved QA project when exercising staff login | Existing public URL and publishable key of `annaguara-qa` | Separate production project if/when staff auth is approved |
@@ -18,7 +19,7 @@ The application branch `qa` feeds the QA Vercel Preview. Use the branch deployme
 1. In Vercel project settings, confirm that Git Production Branch is `main`. Keep `qa` as a Preview branch. Protect both branches in GitHub as agreed with the owner.
 2. In Environment Variables select **Preview**, scope the QA values above specifically to **qa**, and check for inherited Preview-wide credentials. Exclude production Resend credentials and all privileged database keys. Configure the Preview's access protection for staff/test runners.
 3. Keep Vercel's system environment variables enabled. Contact checks `VERCEL=1`, `VERCEL_ENV=preview` and `VERCEL_GIT_COMMIT_REF=qa`. If supplied, `VERCEL_TARGET_ENV` must match the Vercel environment. On Production the allowed combination is `production`, `main`, and the production Node runtime. Let Vercel supply this metadata. Missing or inconsistent hosted configuration causes contact POSTs to return 503.
-4. Redeploy `qa` after updating values, especially public values embedded at build time. Confirm the deployment's branch, commit and alias. Configure the staff project using the [Supabase admin setup](./supabase-admin-setup.md). Public bookings, services, meditations and payments continue to use browser demo data.
+4. Redeploy `qa` after updating values, especially public values embedded at build time. Confirm the deployment's branch, commit and alias. Configure the staff project using the [Supabase admin setup](./supabase-admin-setup.md). For the shared QA service catalog, follow the [service catalog setup](./supabase-services-setup.md). Bookings, meditations and payments continue to use browser demo data.
 
 For local development, run `npm run dev` and open `/sl` or `/en`. The contact defaults capture even when an existing local file has Resend credentials. No provider keys are needed for capture. Keep secret environment files ignored. For a future production cutover, configure the Production column independently, review both public contact addresses and the operational recipient with the owner, and deploy only the approved revision. [Vercel environment variables](https://vercel.com/docs/environment-variables) · [Vercel system metadata](https://vercel.com/docs/environment-variables/system-environment-variables)
 

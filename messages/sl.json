@@ -102,6 +102,7 @@
     "contactAction": "Odpri kontakt"
   },
   "Services": {
+    "unavailable": "Storitve trenutno niso na voljo. Osvežite stran in poskusite znova.",
     "eyebrow": "Ponudba",
     "title": "Prostor za vas, skupino ali ustvarjalno idejo",
     "intro": "Raziščite primere storitev in preizkusite izbiro termina v predogledu rezervacije.",
@@ -564,6 +565,10 @@
     "disabledInDemo": "Pošiljanje je onemogočeno"
   },
   "ServiceManagement": {
+    "saving": "Shranjevanje …",
+    "uploadFailed": "Fotografije ni bilo mogoče naložiti. Poskusite znova.",
+    "stale": "Drug skrbnik je spremenil storitev. Znova jo odprite in preverite zadnjo različico.",
+    "failed": "Spremembe storitve ni bilo mogoče shraniti. Preverite seznam in poskusite znova.",
     "serviceType": "Vrsta storitve",
     "individual": "Individualna",
     "group": "Skupinska",

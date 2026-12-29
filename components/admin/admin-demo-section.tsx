@@ -217,7 +217,7 @@ function ReservationList({reservations, active, quick = false}: {
 
 function Workshops() {
   const t = useTranslations("AdminDemo");
-  const {today, services} = useDemo();
+  const {today, services, persistentServices} = useDemo();
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
 
@@ -225,7 +225,7 @@ function Workshops() {
     <ul className="grid gap-4 sm:grid-cols-2">
       {(["children", "growth"] as const).map((item, index) => (
         <li className="demo-panel" key={item}>
-          <h2 className="font-serif text-2xl break-words">{(services.find((service) => service.id === item) ?? seedServices.find((service) => service.id === item))?.name[language]}</h2>
+          <h2 className="font-serif text-2xl break-words">{(services.find((service) => service.id === item) ?? (!persistentServices ? seedServices.find((service) => service.id === item) : undefined))?.name[language]}</h2>
           <p className="mt-2 leading-7 text-[#68584d]">{displayDate(addDays(today, 9 + index * 6), locale)} · {appointmentTimeLabel({date: addDays(today, 9 + index * 6), time: index ? "17:00" : "15:00"})}</p>
           <p className="mt-1 text-sm font-semibold text-[#79523b]">{t("places", {count: index ? 8 : 6})}</p>
         </li>

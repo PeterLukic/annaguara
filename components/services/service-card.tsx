@@ -1,6 +1,7 @@
 import {Clock3, Euro, Sparkles} from "lucide-react";
 import Image from "next/image";
 
+import {isStoredServiceImage, serviceImageSource} from "@/lib/services/images";
 import {Link} from "@/i18n/navigation";
 import {buttonStyles} from "@/components/ui/button-styles";
 
@@ -42,8 +43,8 @@ export function ServiceCard({
           fill
           preload={preload && !image.startsWith("data:")}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          src={image}
-          unoptimized={image.startsWith("data:")}
+          src={serviceImageSource(image)}
+          unoptimized={image.startsWith("data:") || isStoredServiceImage(image)}
         />
         <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#493426]/40 to-transparent" />
         <span className="absolute bottom-5 left-5 inline-flex items-center gap-2 rounded-full bg-[#fff8ee]/92 px-3.5 py-2 text-xs font-semibold text-[#493426] backdrop-blur">

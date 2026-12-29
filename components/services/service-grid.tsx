@@ -13,7 +13,8 @@ export function ServiceGrid({showDetails = false}: {showDetails?: boolean}) {
   const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
-  const {services} = useDemo();
+  const {services, catalogUnavailable} = useDemo();
+  if (catalogUnavailable) return <p className="demo-panel" role="alert">{t("unavailable")}</p>;
   const items = services.filter((service) => service.active);
 
   if (!items.length) return <p className="demo-panel" role="status">{t("noActive")}</p>;

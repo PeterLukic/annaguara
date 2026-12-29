@@ -1,6 +1,8 @@
 "use client";
 
 import {useAdminGuard} from "./use-admin-guard";
+import {getBrowserClient} from "@/lib/supabase/browser";
+import {serviceImageBucket, serviceImagePrefix, isStoredServiceImage, serviceImageSource} from "@/lib/services/images";
 import {ImagePlus} from "lucide-react";
 import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
@@ -23,14 +25,14 @@ const emptyText = {sl: "", en: ""};
 export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   service?: DemoService;
   serviceCount: number;
-  onSave: (service: ServiceDraft) => boolean;
+  onSave: (service: ServiceDraft) => Promise<boolean>;
   onCancel: () => void;
 }) {
   const t = useTranslations("ServiceManagement");
   const capacityText = useTranslations("Capacity");
   const locale = useLocale();
   const verifyStaff = useAdminGuard();
-  const {checkServiceDuration, serviceInUse} = useDemo();
+  const {checkServiceDuration, serviceInUse, persistentServices} = useDemo();
   const typeLocked = service && serviceInUse(service.id);
   const [serviceType, setServiceType] = useState<ServiceType>(service?.serviceType ?? "individual");
   const group = serviceType === "group";
@@ -47,9 +49,12 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   const [order, setOrder] = useState(service?.order ?? serviceCount + 1);
   const [active, setActive] = useState(service?.active ?? true);
   const [image, setImage] = useState(service?.image ?? "");
+  const [upload, setUpload] = useState<File>();
+  const saving = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
   const [reading, setReading] = useState(false);
   const [imageError, setImageError] = useState<CatalogImageError>();
-  const [saveFailure, setSaveFailure] = useState<{catalogRejected: boolean; conflict?: AppointmentConflict}>();
+  const [saveFailure, setSaveFailure] = useState<{uploadFailed?: boolean; conflict?: AppointmentConflict}>();
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const formError = useRef<HTMLParagraphElement>(null);
@@ -64,7 +69,7 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   if (!duration.trim()) errors.duration = "required";
   if (imageError) errors.image = imageError;
   const invalid = Object.keys(errors).length > 0;
-  const showFormError = saveFailure && (invalid || saveFailure.catalogRejected);
+  const showFormError = saveFailure && (invalid || saveFailure.conflict || saveFailure.uploadFailed);
 
   function fieldError(field: ServiceField) {
     return saveFailure ? errors[field] : undefined;
@@ -90,32 +95,61 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
     setReading(true);
     const result = await readCatalogImagePreview(file);
     if ("error" in result) setImageError(result.error);
-    else setImage(result.src);
+    else {
+      setImage(result.src);
+      setUpload(file);
+    }
     setReading(false);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (reading) return;
+    if (reading || saving.current) return;
     if (invalid) {
-      setSaveFailure({catalogRejected: false});
+      setSaveFailure({});
       return;
     }
-    if (!await verifyStaff()) return;
-    const conflict = service && draft.duration !== service.duration ? checkServiceDuration(service.id, draft.duration) : undefined;
-    if (conflict || !onSave(draft)) setSaveFailure({catalogRejected: true, conflict});
+    saving.current = true;
+    setSubmitting(true);
+    try {
+      const conflict = service && draft.duration !== service.duration ? checkServiceDuration(service.id, draft.duration) : undefined;
+      if (conflict) {
+        setSaveFailure({conflict});
+        return;
+      }
+      let imageToSave = draft.image;
+      if (persistentServices && upload) {
+        if (!await verifyStaff()) return;
+        const client = getBrowserClient();
+        if (!client) throw new Error("Missing storage configuration");
+        const extension = upload.type === "image/jpeg" ? "jpg" : upload.type === "image/png" ? "png" : "webp";
+        const key = `${crypto.randomUUID()}.${extension}`;
+        const {error} = await client.storage.from(serviceImageBucket).upload(key, upload, {upsert: false});
+        if (error) throw new Error("Image upload failed");
+        imageToSave = serviceImagePrefix + key;
+        setImage(imageToSave);
+        setUpload(undefined);
+      }
+      await onSave({...draft, image: imageToSave});
+    } catch {
+      setSaveFailure({uploadFailed: true});
+    } finally {
+      saving.current = false;
+      setSubmitting(false);
+    }
   }
 
   const conflict = saveFailure?.conflict?.appointment;
 
   return (
     <form aria-labelledby="service-editor-title" className="demo-panel space-y-5" noValidate onSubmit={save} ref={form}>
+      <fieldset className="min-w-0 space-y-5" disabled={submitting}>
       <h2 className="font-serif text-2xl" id="service-editor-title" ref={title} tabIndex={-1}>{t(service ? "edit" : "add")}</h2>
       <p className="text-sm text-[#68584d]">{t("requiredFields")}</p>
       {showFormError && <p className="rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]" ref={formError} role="alert" tabIndex={-1}>{conflict ? t("durationConflict", {
         service: conflict.serviceName[locale === "sl" ? "sl" : "en"],
         date: displayDate(conflict.date, locale), range: appointmentRange(conflict, locale),
-      }) : t("saveError")}</p>}
+      }) : t(saveFailure.uploadFailed ? "uploadFailed" : "saveError")}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {(["sl", "en"] as const).map((language) => (
           <fieldset className="min-w-0 space-y-3 rounded-xl border border-[#493426]/12 p-4" key={language}>
@@ -197,7 +231,7 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-[#493426]/12 p-4">
         {image && (
           <div className="relative aspect-[4/3] w-28 shrink-0 overflow-hidden rounded-xl bg-[#f3e5d2]">
-            <Image alt={t("photoPreview")} className="object-cover" fill sizes="112px" src={image} unoptimized={image.startsWith("data:")} />
+            <Image alt={t("photoPreview")} className="object-cover" fill sizes="112px" src={serviceImageSource(image)} unoptimized={image.startsWith("data:") || isStoredServiceImage(image)} />
           </div>
         )}
         <div className="min-w-0">
@@ -217,9 +251,10 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button className={buttonStyles()} disabled={reading} type="submit">{t(service ? "save" : "add")}</button>
+        <button className={buttonStyles()} disabled={reading} type="submit">{t(submitting ? "saving" : service ? "save" : "add")}</button>
         <button className={buttonStyles("secondary")} onClick={onCancel} type="button">{t("cancel")}</button>
       </div>
+      </fieldset>
     </form>
   );
 }

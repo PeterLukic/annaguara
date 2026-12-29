@@ -102,6 +102,7 @@
     "contactAction": "Open contact page"
   },
   "Services": {
+    "unavailable": "Services are temporarily unavailable. Please reload to try again.",
     "eyebrow": "Offering",
     "title": "Space for you, a group, or a creative idea",
     "intro": "Explore the example services and try choosing a time in the booking preview.",
@@ -564,6 +565,10 @@
     "disabledInDemo": "Sending disabled"
   },
   "ServiceManagement": {
+    "saving": "Saving…",
+    "uploadFailed": "The photo could not be uploaded. Please try again.",
+    "stale": "Another administrator changed this service. Reopen it to review the latest version.",
+    "failed": "The service change could not be saved. Check the catalog and try again.",
     "serviceType": "Service type",
     "individual": "Individual",
     "group": "Group",

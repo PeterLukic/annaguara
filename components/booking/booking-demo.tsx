@@ -41,13 +41,14 @@ function detailErrors(details: typeof emptyDetails) {
 }
 
 export function BookingDemo({initialServiceId}: {initialServiceId?: string}) {
-  const {services, appointments} = useDemo();
+  const {services, appointments, catalogUnavailable} = useDemo();
   const t = useTranslations("Services");
   const activeServices = services.filter((service) => service.active);
   const bookableIds = new Set(appointments.filter((slot) => slot.bookable).map((slot) => slot.serviceId));
   const bookableServices = activeServices.filter((service) => bookableIds.has(service.id));
   const initialService = activeServices.find((service) => service.id === initialServiceId) ?? bookableServices[0] ?? activeServices[0];
 
+  if (catalogUnavailable) return <p className="demo-panel mt-7" role="alert">{t("unavailable")}</p>;
   if (!initialService) return <p className="demo-panel mt-7" role="status">{t("noActive")}</p>;
 
   // Selling the final place must not remount the flow and discard the confirmation.
