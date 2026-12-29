@@ -5,7 +5,6 @@ import {notFound} from "next/navigation";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 import type {ReactNode} from "react";
 
-import {AdminDemoShell} from "@/components/admin/admin-demo-shell";
 import {routing} from "@/i18n/routing";
 
 type Props = {params: Promise<{locale: string}>; children: ReactNode};
@@ -22,5 +21,5 @@ export default async function AdminLayout({params, children}: Props) {
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   await connection();
-  return <AdminDemoShell>{children}</AdminDemoShell>;
+  return children;
 }

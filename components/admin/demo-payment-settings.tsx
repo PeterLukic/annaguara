@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {useTranslations} from "next-intl";
 import {useState, type FormEvent} from "react";
 
@@ -11,6 +12,7 @@ import {initialPaymentSettings, paymentMethods, type PaymentSettings} from "@/li
 const languages = {sl: "Slovenščina", en: "English"} as const;
 
 export function DemoPaymentSettings() {
+  const verifyStaff = useAdminGuard();
   const {settings, setSettings} = useDemo();
   const t = useTranslations("Payments");
   const [draft, setDraft] = useState(settings);
@@ -21,13 +23,15 @@ export function DemoPaymentSettings() {
     setFeedback(undefined);
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!await verifyStaff()) return;
     setSettings(draft);
     setFeedback("settingsSaved");
   }
 
-  function restore() {
+  async function restore() {
+    if (!await verifyStaff()) return;
     setDraft(initialPaymentSettings);
     setSettings(initialPaymentSettings);
     setFeedback("settingsReset");

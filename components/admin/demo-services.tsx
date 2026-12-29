@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {ArrowDown, ArrowUp, Pencil, Plus, Trash2} from "lucide-react";
 import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
@@ -12,6 +13,7 @@ import {euros} from "@/lib/demo/payments";
 import type {DemoService} from "@/lib/demo/services";
 
 export function DemoServices() {
+  const verifyStaff = useAdminGuard();
   const {services, saveService, serviceInUse, removeService} = useDemo();
   const t = useTranslations("ServiceManagement");
   const demo = useTranslations("Demo");
@@ -42,7 +44,8 @@ export function DemoServices() {
     setEditor(undefined);
   }
 
-  function remove(service: DemoService) {
+  async function remove(service: DemoService) {
+    if (!await verifyStaff()) return;
     if (!removeService(service.id)) return;
     setPendingDelete(undefined);
     setFeedback("deleted");
@@ -94,7 +97,8 @@ export function DemoServices() {
                     <button className={`${buttonStyles("secondary")} gap-1.5`} onClick={() => openEditor(service)} type="button">
                       <Pencil aria-hidden="true" size={15} />{t("edit")}
                     </button>
-                    <button className={buttonStyles("secondary")} onClick={() => {
+                    <button className={buttonStyles("secondary")} onClick={async () => {
+                      if (!await verifyStaff()) return;
                       if (saveService({...service, active: !service.active}, service.id)) {
                         setFeedback(service.active ? "deactivated" : "activated");
                       }
@@ -106,10 +110,12 @@ export function DemoServices() {
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#493426]/12 pt-3 text-sm">
                     <span className="mr-1 text-[#68584d]">{t("position", {order: service.order})}</span>
-                    <button aria-label={t("moveUp", {name})} className="grid size-11 place-items-center rounded-xl border border-[#493426]/15 hover:bg-[#f3e5d2] disabled:opacity-40" disabled={service.order === 1} onClick={() => {
+                    <button aria-label={t("moveUp", {name})} className="grid size-11 place-items-center rounded-xl border border-[#493426]/15 hover:bg-[#f3e5d2] disabled:opacity-40" disabled={service.order === 1} onClick={async () => {
+                      if (!await verifyStaff()) return;
                       if (saveService({...service, order: service.order - 1}, service.id)) setFeedback("reordered");
                     }} type="button"><ArrowUp aria-hidden="true" size={17} /></button>
-                    <button aria-label={t("moveDown", {name})} className="grid size-11 place-items-center rounded-xl border border-[#493426]/15 hover:bg-[#f3e5d2] disabled:opacity-40" disabled={service.order === services.length} onClick={() => {
+                    <button aria-label={t("moveDown", {name})} className="grid size-11 place-items-center rounded-xl border border-[#493426]/15 hover:bg-[#f3e5d2] disabled:opacity-40" disabled={service.order === services.length} onClick={async () => {
+                      if (!await verifyStaff()) return;
                       if (saveService({...service, order: service.order + 1}, service.id)) setFeedback("reordered");
                     }} type="button"><ArrowDown aria-hidden="true" size={17} /></button>
                   </div>

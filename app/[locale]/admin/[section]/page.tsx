@@ -3,6 +3,8 @@ import {notFound} from "next/navigation";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 
 import {AdminDemoSection} from "@/components/admin/admin-demo-section";
+import {AdminDemoShell} from "@/components/admin/admin-demo-shell";
+import {requireStaff} from "@/lib/admin/access";
 import type {AppLocale} from "@/i18n/routing";
 import {isDemoAdminSection} from "@/lib/demo/admin-sections";
 import {validDateKey} from "@/lib/demo/data";
@@ -20,7 +22,8 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
   const {locale, section} = await params;
   if (!isDemoAdminSection(section)) notFound();
   setRequestLocale(locale);
+  await requireStaff(locale, section);
   const {date} = section === "availability" ? await searchParams : {};
   const initialDate = typeof date === "string" && validDateKey(date) ? date : undefined;
-  return <AdminDemoSection section={section} initialDate={initialDate} />;
+  return <AdminDemoShell><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>;
 }

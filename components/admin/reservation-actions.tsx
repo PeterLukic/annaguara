@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {Check, X} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useId, useRef, useState} from "react";
@@ -85,12 +86,14 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
 }
 
 export function useReservationActions() {
+  const verifyStaff = useAdminGuard();
   const {updateReservationStatus, records, reservations} = useDemo();
   const t = useTranslations("AdminDemo");
   const [dialog, setDialog] = useState<{reference: string; action: Exclude<Action, "confirmed">}>();
   const [feedback, setFeedback] = useState<{message: string; error?: boolean}>();
 
-  function apply(reference: string, status: ReservationStatus, disposition?: SlotDisposition, confirmedRefundCents?: number) {
+  async function apply(reference: string, status: ReservationStatus, disposition?: SlotDisposition, confirmedRefundCents?: number) {
+    if (!await verifyStaff()) return;
     const result = updateReservationStatus(reference, status, disposition, confirmedRefundCents);
     if (!result.ok) {
       setFeedback({message: t(result.reason === "notFound" ? "reservationNotFound" : "invalidStatusChange"), error: true});

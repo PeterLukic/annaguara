@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {ArrowDown, ArrowUp, Pencil, Plus, Trash2} from "lucide-react";
 import Image from "next/image";
 import {useFormatter, useLocale, useTranslations} from "next-intl";
@@ -12,6 +13,7 @@ import {Link} from "@/i18n/navigation";
 import type {Meditation} from "@/lib/meditations";
 
 export function DemoMeditations() {
+  const verifyStaff = useAdminGuard();
   const {meditations, saveMeditation, removeMeditation} = useDemo();
   const t = useTranslations("MeditationManagement");
   const demo = useTranslations("Demo");
@@ -43,11 +45,13 @@ export function DemoMeditations() {
     setEditor(undefined);
   }
 
-  function move(meditation: Meditation, offset: -1 | 1) {
+  async function move(meditation: Meditation, offset: -1 | 1) {
+    if (!await verifyStaff()) return;
     if (saveMeditation({...meditation, displayOrder: meditation.displayOrder + offset}, meditation.id)) setFeedback("reordered");
   }
 
-  function confirmDeletion(id: string) {
+  async function confirmDeletion(id: string) {
+    if (!await verifyStaff()) return;
     if (!removeMeditation(id)) return;
     setPendingDelete(undefined);
     setFeedback("deleted");
@@ -102,7 +106,8 @@ export function DemoMeditations() {
                       <button className={`${buttonStyles("secondary")} gap-1.5`} onClick={() => openEditor(meditation)} type="button">
                         <Pencil aria-hidden="true" size={15} />{t("edit")}
                       </button>
-                      <button className={buttonStyles("secondary")} onClick={() => {
+                      <button className={buttonStyles("secondary")} onClick={async () => {
+                        if (!await verifyStaff()) return;
                         if (saveMeditation({...meditation, active: !meditation.active}, meditation.id)) {
                           setFeedback(meditation.active ? "deactivated" : "activated");
                         }

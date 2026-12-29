@@ -8,6 +8,7 @@ import {DemoNotice} from "@/components/demo/demo-notice";
 import {LotusMark} from "@/components/ui/lotus-mark";
 import {Link, usePathname} from "@/i18n/navigation";
 import {demoAdminSections} from "@/lib/demo/admin-sections";
+import {signOut} from "@/lib/admin/actions";
 
 const icons = {
   dashboard: LayoutDashboard,
@@ -27,6 +28,7 @@ export function AdminDemoShell({children}: {children: ReactNode}) {
   const t = useTranslations("AdminDemo");
   const demo = useTranslations("Demo");
   const nav = useTranslations("Navigation");
+  const auth = useTranslations("AdminAuth");
   const locale = useLocale();
   const pathname = usePathname();
 
@@ -39,6 +41,9 @@ export function AdminDemoShell({children}: {children: ReactNode}) {
             <LotusMark className="size-8 text-[#bc795b]" />AnnaGuara
           </Link>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <form action={signOut}>
+              <button className="min-h-11 cursor-pointer font-semibold underline underline-offset-4" type="submit">{auth("signOut")}</button>
+            </form>
             <Link className="py-2 font-medium underline decoration-[#c9a96e] underline-offset-4" href="/">{t("visitWebsite")}</Link>
             <Link aria-label={locale === "sl" ? "English" : "Slovenščina"} className="rounded-full border border-[#493426]/20 px-3 py-1.5 font-semibold uppercase" href={pathname} locale={locale === "sl" ? "en" : "sl"}>
               {locale === "sl" ? "EN" : "SL"}

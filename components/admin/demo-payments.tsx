@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import { Banknote, CalendarDays, CircleCheck, Clock3, RotateCcw, Wallet, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -154,6 +155,7 @@ function PaymentDetails({ payment, reservation, onClose }: {
   const t = useTranslations("Payments");
   const capacity = useTranslations("Capacity");
   const locale = useLocale();
+  const verifyStaff = useAdminGuard();
   const { now, confirmPaymentAction } = useDemo();
   const cancellation = useReservationActions();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -192,8 +194,9 @@ function PaymentDetails({ payment, reservation, onClose }: {
     onClose();
   }
 
-  function confirm() {
+  async function confirm() {
     if (!confirmation) return;
+    if (!await verifyStaff()) return;
     setFailed(!confirmPaymentAction(payment.reference, confirmation.action, confirmation.amount));
     setConfirmation(undefined);
   }

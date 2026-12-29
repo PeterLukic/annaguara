@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {Banknote, Headphones, RotateCcw, ShoppingBag} from "lucide-react";
 import {useFormatter, useLocale, useTranslations} from "next-intl";
 import {useRef, useState} from "react";
@@ -13,6 +14,7 @@ import {meditationSalesSummary, type MeditationSale} from "@/lib/demo/meditation
 const statuses = ["all", "paid", "refunded"] as const;
 
 export function DemoMeditationSales() {
+  const verifyStaff = useAdminGuard();
   const {meditationSales, refundMeditation} = useDemo();
   const t = useTranslations("MeditationSales");
   const management = useTranslations("MeditationManagement");
@@ -41,7 +43,8 @@ export function DemoMeditationSales() {
     {label: "refundedMetric", value: totals.refunded, icon: RotateCcw},
   ] as const;
 
-  function confirmRefund(sale: MeditationSale) {
+  async function confirmRefund(sale: MeditationSale) {
+    if (!await verifyStaff()) return;
     if (!refundMeditation(sale.reference)) return;
     setPendingRefund(undefined);
     setRefundedReference(sale.reference);

@@ -1,4 +1,21 @@
 {
+  "AdminAuth": {
+    "title": "Staff sign in",
+    "email": "Email address",
+    "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "signOut": "Sign out",
+    "back": "Back to website",
+    "invalidEmail": "Enter a valid email address.",
+    "invalidPassword": "Enter your password.",
+    "credentials": "Check your email address and password and try again.",
+    "denied": "This account does not have active staff access.",
+    "unavailable": "Staff access is currently unavailable. Please try again later.",
+    "rateLimited": "Too many sign-in attempts. Please wait before trying again."
+  },
   "Brand": {
     "name": "AnnaGuara",
     "slogan": "From Action to Harmony",

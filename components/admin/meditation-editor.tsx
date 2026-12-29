@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {ImagePlus} from "lucide-react";
 import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
@@ -27,6 +28,7 @@ export function MeditationEditor({meditation, count, onSave, onCancel}: {
   const t = useTranslations("MeditationManagement");
   const language = useLocale() === "sl" ? "sl" : "en";
   const audioDraft = useMeditationAudioDraft(meditation?.audio);
+  const verifyStaff = useAdminGuard();
   const [copy, setCopy] = useState({
     title: meditation?.title ?? emptyText,
     description: meditation?.description ?? emptyText,
@@ -91,9 +93,10 @@ export function MeditationEditor({meditation, count, onSave, onCancel}: {
     setReading(false);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (!invalid && !await verifyStaff()) return;
     if (invalid || !onSave(draft)) setSaveFailure({stateRejected: !invalid});
   }
 

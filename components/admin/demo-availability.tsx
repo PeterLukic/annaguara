@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {Pencil, Plus, Trash2} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useRef, useState, type FormEvent} from "react";
@@ -16,6 +17,7 @@ type Filter = "all" | AppointmentStatus;
 type SlotDraft = Omit<DemoSlot, "capacity"> & {capacity: string};
 
 export function DemoAvailability({initialDate}: {initialDate?: string}) {
+  const verifyStaff = useAdminGuard();
   const {today, services, appointments, reservations, saveSlot, removeSlot} = useDemo();
   const t = useTranslations("AdminDemo");
   const demo = useTranslations("Demo");
@@ -44,8 +46,9 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
   const dated = appointments.filter((item) => !dateFilter || item.date === dateFilter);
   const visible = dated.filter((item) => filter === "all" || item.status === filter);
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!await verifyStaff()) return;
     const result = saveSlot({...draft, serviceId, capacity: parseCapacity(draft.capacity)});
     if (!result.ok) {
       if (result.reason === "conflict") {
@@ -86,7 +89,8 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
     editor.current?.focus();
   }
 
-  function remove(appointment: Appointment) {
+  async function remove(appointment: Appointment) {
+    if (!await verifyStaff()) return;
     const removed = removeSlot(appointment.slotId);
     setAskDelete(undefined);
     if (removed && draft.id === appointment.slotId) setDraft(emptyDraft());

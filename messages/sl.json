@@ -1,4 +1,21 @@
 {
+  "AdminAuth": {
+    "title": "Prijava za osebje",
+    "email": "E-poštni naslov",
+    "password": "Geslo",
+    "showPassword": "Prikaži geslo",
+    "hidePassword": "Skrij geslo",
+    "signIn": "Prijava",
+    "signingIn": "Prijavljanje…",
+    "signOut": "Odjava",
+    "back": "Nazaj na spletno stran",
+    "invalidEmail": "Vnesite veljaven e-poštni naslov.",
+    "invalidPassword": "Vnesite geslo.",
+    "credentials": "Preverite e-poštni naslov in geslo ter poskusite znova.",
+    "denied": "Ta račun nima aktivnega dostopa za osebje.",
+    "unavailable": "Dostop za osebje trenutno ni na voljo. Poskusite znova pozneje.",
+    "rateLimited": "Preveč poskusov prijave. Pred ponovnim poskusom malo počakajte."
+  },
   "Brand": {
     "name": "AnnaGuara",
     "slogan": "Iz akcije v harmonijo",

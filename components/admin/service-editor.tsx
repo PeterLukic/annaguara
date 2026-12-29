@@ -1,5 +1,6 @@
 "use client";
 
+import {useAdminGuard} from "./use-admin-guard";
 import {ImagePlus} from "lucide-react";
 import Image from "next/image";
 import {useLocale, useTranslations} from "next-intl";
@@ -28,6 +29,7 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
   const t = useTranslations("ServiceManagement");
   const capacityText = useTranslations("Capacity");
   const locale = useLocale();
+  const verifyStaff = useAdminGuard();
   const {checkServiceDuration, serviceInUse} = useDemo();
   const typeLocked = service && serviceInUse(service.id);
   const [serviceType, setServiceType] = useState<ServiceType>(service?.serviceType ?? "individual");
@@ -92,13 +94,14 @@ export function ServiceEditor({service, serviceCount, onSave, onCancel}: {
     setReading(false);
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (reading) return;
     if (invalid) {
       setSaveFailure({catalogRejected: false});
       return;
     }
+    if (!await verifyStaff()) return;
     const conflict = service && draft.duration !== service.duration ? checkServiceDuration(service.id, draft.duration) : undefined;
     if (conflict || !onSave(draft)) setSaveFailure({catalogRejected: true, conflict});
   }
