@@ -14,7 +14,7 @@
 .env.development.local
 .env.test.local
 .env.production.local
-!.env.example
+.env.example
 
 # Logs and package-manager noise
 npm-debug.log*
