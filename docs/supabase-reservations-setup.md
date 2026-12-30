@@ -1,0 +1,77 @@
+# E1 · Reservation and payment database
+
+E1 adds database operations. The deployed booking flow still creates tab-local reservations and payments. D2 hosted acceptance checks remain open. Install E1 only in the intended QA project until its integration checks are complete.
+
+## Apply in order
+
+1. Confirm **annaguara-qa**, the existing D2 migration through `20261230000100`, the five published services, and the original six appointment fixtures.
+2. Run [20261230000200_reservation_ledger.sql](../supabase/migrations/20261230000200_reservation_ledger.sql) in full.
+3. Run [20261230000300_reservation_commands.sql](../supabase/migrations/20261230000300_reservation_commands.sql) in full. Record both versions and keep `annaguara_booking` outside the Data API exposed schemas.
+4. Optionally run [seed_reservations.sql](../supabase/qa/seed_reservations.sql) as the QA database operator. Its four dedicated UUIDs start with `ae100000`. They use Ljubljana days +61 through +64 on first import. Both payment methods must be enabled and the group meditation free. Overlapping manual intervals or inconsistent fixture identities abort the transaction. Reruns preserve the original dates and subsequent staff edits. Existing D1 slots, including the Harmony pair, are outside this seed.
+
+## Data and commands
+
+A slot has many reservations. Each reservation preserves its interval, service UUID and bilingual names, price, pricing rule, party size and terminology, method, customer contact, locale, localized policy text, policy version and consent time. A priced reservation owns one EUR payment whose method and due amount match its snapshot. A free reservation has zero payments. Each reservation and payment has ordered history. A successful refund references its payment and its full received amount. Calculate net revenue as gross receipts less successful refunds.
+
+| Command | Behavior |
+|---|---|
+| `public.read_booking_settings()` | Public projection of enabled methods, bilingual policy and version. E2 must intersect card availability with deployment approval. |
+| `public.update_booking_settings(version, card, appointment, en, sl)` | Active staff only. Requires the current version. Both methods may be disabled. |
+| `annaguara_booking.create_guest_reservation(key, q)` | Server-mediated on-site or free booking. Creates pending status. An on-site payment starts unpaid. |
+| `annaguara_booking.create_qa_card_reservation(key, q)` | Trusted QA simulator only. Creates confirmed status and one fully paid simulated card payment. |
+| `public.manage_reservation(id, action, amount, disposition)` | Active staff command. Returns the new state or closure disposition. Financial amounts are integer cents. |
+
+Pass one random UUID per intent and the following JSON object as `q`. All values must come from the visitor's reviewed selection or validated input. An omitted method or JSON null represents a free service.
+
+```json
+{
+  "slot_id": "<slot UUID>", "slug": "children",
+  "starts_at": "<ISO instant with offset>", "ends_at": "<ISO instant with offset>",
+  "count": 2, "unit_cents": 2000, "total_cents": 4000,
+  "pricing_mode": "perParticipant", "participant_term": "children",
+  "method": "appointment", "policy_version": 1, "locale": "en",
+  "name": "QA Example", "email": "visitor@example.invalid", "phone": "+12025550144", "consent": true
+}
+```
+
+The booking command acquires the D1 transaction lock and locks the slot before summing pending and confirmed places. It checks publication, future start, quote, party size, settings and consent. The stored amount comes from the current service. An identical retry returns the original reference even after sellout. Reusing the key with a changed payload fails. Preserve the exact submitted values, including timestamp spelling, for retries. A stale quote or policy needs a freshly reviewed intent. The only guest result is a reference.
+
+## Staff transitions
+
+- `confirm` moves pending to confirmed. `reject` closes pending. `cancel` closes confirmed. All three require an interval whose end is still in the future.
+- `collect` takes the exact outstanding amount on a confirmed on-site reservation. It moves unpaid to paid and also works after the visit. `refund` takes the exact collected amount and moves paid to refunded while preserving the reservation and seats.
+- A rejection or cancellation takes the exact full amount when a refund is due, otherwise zero. It cancels an uncollected obligation, refunds a paid one, and preserves earlier refunds. Duplicates and invalid transitions fail atomically.
+- For closure, `release` retains a shared slot when others remain. `remove` then fails and rolls back the financial changes too. For the last party, removal withdraws the slot. Release recalculates the interval using today's catalog duration. A started or conflicting interval becomes unavailable.
+- A booked individual slot is locked. A booked group slot allows capacity-only changes down to occupancy. Changing the service duration preserves booked intervals. Public availability subtracts occupied places and hides full slots.
+
+## Read-only QA verification
+
+```sql
+select s.slug, a.capacity, r.status, r.count, r.total_cents,
+       p.method, p.status as payment_status, p.received_cents, f.amount_cents as refunded
+from public.appointment_slots a join public.services s on s.id=a.service_id
+join public.reservations r on r.slot_id=a.id
+left join public.payments p on p.reservation_id=r.id
+left join public.refunds f on f.payment_id=p.id and f.state='succeeded'
+where a.id::text like 'ae100000-0000-4000-8000-%' order by a.id;
+
+begin;
+set local role anon;
+select service_slug,available_places from public.read_public_availability(now(),'infinity')
+where slot_id::text like 'ae100000-0000-4000-8000-%' order by slot_id;
+select has_table_privilege(current_user,'public.reservations','SELECT') as guest_list,
+       has_function_privilege(current_user,'annaguara_booking.create_qa_card_reservation(uuid,jsonb)','EXECUTE') as guest_settlement;
+rollback;
+```
+
+Immediately after a clean seed, expect Children pending/unpaid (2 of 4 occupied), Individual confirmed/paid (full), Growth confirmed/refunded (1 of 3 occupied), and Group meditation pending/free (1 of 5 occupied). The public query returns 2, 2 and 4 places respectively for the three non-full fixtures. Both privilege flags must be false. Inspect histories as active staff. A non-staff or disabled authenticated session must read zero private rows. SQL Editor normally runs with elevated privileges.
+
+## Security, integration and rollback
+
+All six tables use RLS. Only active staff may read private rows through application roles. Staff writes use the authorized RPCs. App roles cannot edit history directly. No booking execution grant is assigned to browser roles, service_role or an external server by the migrations. Operator access remains privileged.
+
+**E2 guest integration.** Provision a narrowly privileged server-only PostgreSQL login for the target environment. Grant database CONNECT, schema USAGE on `annaguara_booking` and EXECUTE on **only** `create_guest_reservation(uuid,jsonb)`. Use a separate QA-only principal with EXECUTE on **only** `create_qa_card_reservation(uuid,jsonb)` for the gated simulator. Keep both login secrets in their authorized server environments. Do not grant the internal `book` or financial helper. Production must lack the simulator grant. No configuration change is needed for E1 itself. E2 must perform full shared name/email/country-aware phone validation, normalize E.164, rate-limit intake, validate consent and the displayed policy, bind the key to one intent, handle sellout/requote and keep customer details out of logs. No actual card charge or email is produced.
+
+**E3 staff integration.** Replace the demo reservation ledger and counters with authorized reads. Use the staff user's SSR session for confirmation, closure, settlement, settings and full refunds. Show the exact confirmed amount, disposition and history. D2's public RPC already reports remaining places. Its staff UI still treats capacity as empty places and lacks reservation history until this integration. Rehearse two-browser and concurrent last-place cases in QA before enabling persistent intake.
+
+**Rollback.** Keep guest/simulator execution grants withheld or revoke them from the two designated logins. To pause staff mutations, revoke EXECUTE on `public.manage_reservation(uuid,text,bigint,text)` and `public.update_booking_settings(bigint,boolean,boolean,text,text)` from `authenticated`. Keep the admission and occupancy protections, receipts, histories and refund records while reconciling accepted bookings. Re-enable the reviewed grants after verification. A database restore requires an agreed recovery point and reconciliation of later writes.
