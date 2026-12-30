@@ -360,6 +360,7 @@
     "ongoing": "V teku · Prijave so zaključene"
   },
   "PublicBooking": {
+    "diagnosticId": "Diagnostična oznaka: {id}",
     "label": "Rezervacija",
     "progress": "Koraki rezervacije",
     "qaNotice": "Rezervacija v testnem okolju zasede mesta v skupnem urniku. Uporabite izmišljene kontaktne podatke.",

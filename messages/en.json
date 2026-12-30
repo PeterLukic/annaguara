@@ -360,6 +360,7 @@
     "ongoing": "In progress · Booking closed"
   },
   "PublicBooking": {
+    "diagnosticId": "Diagnostic ID: {id}",
     "label": "Booking",
     "progress": "Booking steps",
     "qaNotice": "This QA booking saves a reservation and uses places on the shared schedule. Use fictional contact details.",

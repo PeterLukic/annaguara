@@ -81,6 +81,25 @@ where r.reference = '<AG-REFERENCE>';
 
 The confirmation shows the initial state created by the command. Later staff changes belong to E3. Successful intake refreshes the database availability projection. Stored slot capacity stays at its configured maximum.
 
+## Diagnose a failed QA confirmation
+
+Open the newly deployed QA Preview in a fresh tab. Confirm one fictional €59 Individual session using **Pay at appointment**. An HTTP 200 on the booking POST only establishes that the action returned a response.
+
+- **Success:** Use the returned `AG-` reference in the verification query above. Expect one pending reservation for 5900 cents, one unpaid on-site payment with zero received, and the individual slot absent from fresh public availability.
+- **Retry with a diagnostic ID:** Keep the review tab open. In Vercel → project → Logs, select the exact Preview deployment and search for the displayed UUID or `booking.submit.failed`. Open the matching invocation and read its error-level JSON line. Each failed attempt gets a separate ID. Share only the ID, stage, category and code.
+- **Retry without an ID:** Inspect the invocation at the reproduction time (UTC), including the function outcome and any timeout. A transport interruption can prevent the browser from receiving an action result. Check the QA ledger before starting another booking. Retrying from the same open review retains its E1 request key.
+
+| Diagnostic | What to verify |
+|---|---|
+| `configuration` or `pool` stage | Compare the effective branch-scoped settings with section 2, including project reference and role for each URL. |
+| `execute` with `dns`, `network` or `tls` | Connection happens on first query. Check the pooler hostname, port, reachability or certificate chain and hostname indicated by the code. Keep TLS verification enabled. |
+| `authentication` or SQLSTATE `28P01` / `28000` | Verify the deployed guest login, project suffix and password URL encoding against the working pooler login. |
+| SQLSTATE `42501` or `42883` | Verify the selected QA database, the existing wrapper signature and its effective grants using section 1. |
+| Another PostgreSQL code | Match the code and UTC time to the QA database and pooler logs. |
+| `receipt` or a missing client response | The write may have committed. Keep the same review open while reconciling the ledger. |
+
+Expected validation, rate-limit and stale-selection responses keep their own messages. The unexpected-failure event goes to function stderr. [Vercel Runtime Logs](https://vercel.com/docs/logs/runtime)
+
 ## Roll back QA intake
 
 1. To stop writes from currently running previews immediately, revoke both wrapper grants in QA using the operator account. Reconcile any already accepted requests using their references.

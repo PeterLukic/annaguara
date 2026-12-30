@@ -88,6 +88,7 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
   const [review, setReview] = useState<Review | null>(null);
   const intent = useRef<{body: string; key: string} | null>(null);
   const [bookingError, setBookingError] = useState<BookingError | null>(null);
+  const [diagnosticId, setDiagnosticId] = useState<string>();
   const [paymentStatus, setPaymentStatus] = useState<"paid" | "unpaid" | "none">();
   const settings = review?.settings ?? bookingSettings ?? demoSettings;
   const [confirmation, setConfirmation] = useState<Receipt | null>(null);
@@ -172,6 +173,7 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
     checking.current = true;
     setBusy(true);
     setBookingError(null);
+    setDiagnosticId(undefined);
     try {
       const result = await submitGuestBooking(review.request);
       if (result.error) {
@@ -182,6 +184,7 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
           router.refresh();
         }
         setBookingError(result.error);
+        if (result.error === "retry") setDiagnosticId(result.correlationId);
         return;
       }
       const q = review.request;
@@ -325,7 +328,9 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
         <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{bookingSettings && stage === "details" ? booking("detailsTitle") : t(stage === "complete" ? completionTitle : `${stage}Title`)}</h2>
         <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{bookingSettings && stage !== "schedule" ? booking(stage === "complete" ? "receiptHint" : `${stage}Hint`) : t(stage === "complete" ? completionHint : `${stage}Hint`)}</p>
         {busy && <p role="status">{t("checkingAvailability")}</p>}
-        {bookingError && <p className="mb-4 field-error" role="alert">{booking(bookingError)}</p>}
+        {bookingError && <p className="mb-4 field-error" role="alert">
+          {booking(bookingError)} {bookingError === "retry" && diagnosticId && booking("diagnosticId", {id: diagnosticId})}
+        </p>}
         {readFailed && <p className="mb-4 field-error" role="alert">{t("scheduleUnavailable")}</p>}
         {stage === "schedule" && submissionError && <p className="mb-4 field-error" role="alert">{t("slotNoLongerAvailable")}</p>}
         {stage !== "schedule" && stage !== "complete" && !review && (!slotAvailable || submissionError) && (
