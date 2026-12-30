@@ -1,6 +1,8 @@
 import type {Metadata} from "next";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 
+import {reservationsDataMode} from "@/lib/reservations/config";
+import {getBookingSettings} from "@/lib/reservations/settings";
 import {appointmentsDataMode} from "@/lib/appointments/mode";
 import {getPublicAvailability} from "@/lib/appointments/schedule";
 import {ServiceScope} from "@/components/demo/demo-provider";
@@ -26,17 +28,22 @@ export default async function BookingPage({params, searchParams}: Props) {
   setRequestLocale(locale);
   const t = await getTranslations("BookingDemo");
   const demo = await getTranslations("Demo");
-  const slots = appointmentsDataMode() === "supabase" ? await getPublicAvailability().catch(() => null) : undefined;
+  const persistent = reservationsDataMode() === "supabase";
+  const booking = await getTranslations("PublicBooking");
+  const [settings, slots] = await Promise.all([
+    persistent ? getBookingSettings().catch(() => null) : undefined,
+    appointmentsDataMode() === "supabase" ? getPublicAvailability().catch(() => null) : undefined,
+  ]);
   const initialServiceId = typeof service === "string" ? service : undefined;
 
   return (
     <>
-      <PageHero description={t("intro")} eyebrow={demo("title")} title={t("title")} />
+      <PageHero description={t("intro")} eyebrow={persistent ? booking("label") : demo("title")} title={t("title")} />
       <section className="paper-texture py-10 sm:py-16">
         <div className="page-shell max-w-6xl">
-          <DemoNotice title={demo("title")}>{t(slots === undefined ? "notice" : "scheduleNotice")}</DemoNotice>
-          {slots === null ? <p className="demo-panel mt-7" role="alert">{t("scheduleUnavailable")}</p> : slots === undefined ? <BookingDemo initialServiceId={initialServiceId} /> : (
-            <ServiceScope databaseSlots={slots}><BookingDemo initialServiceId={initialServiceId} /></ServiceScope>
+          <DemoNotice title={persistent ? booking("label") : demo("title")}>{persistent ? booking(settings?.qa ? "qaNotice" : "notice") : t(slots === undefined ? "notice" : "scheduleNotice")}</DemoNotice>
+          {settings === null || slots === null ? <p className="demo-panel mt-7" role="alert">{t("scheduleUnavailable")}</p> : slots === undefined ? <BookingDemo initialServiceId={initialServiceId} /> : (
+            <ServiceScope databaseSlots={slots}><BookingDemo initialServiceId={initialServiceId} bookingSettings={settings} /></ServiceScope>
           )}
         </div>
       </section>

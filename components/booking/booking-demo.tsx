@@ -5,7 +5,9 @@ import {checkBookingSelection} from "@/lib/appointments/actions";
 import {ArrowRight, CalendarDays, Check, Clock3, Minus, Plus} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
-import {z} from "zod";
+import {submitGuestBooking} from "@/lib/reservations/actions";
+import type {PublicBookingSettings} from "@/lib/reservations/settings";
+import {bookingDetailsSchema, type BookingRequest} from "@/lib/validation/booking";
 
 import {BookingPhoneInput} from "@/components/booking/booking-phone-input";
 import {BookingServiceCards} from "@/components/booking/booking-service-cards";
@@ -16,7 +18,7 @@ import {buttonStyles} from "@/components/ui/button-styles";
 import {LotusMark} from "@/components/ui/lotus-mark";
 import {Link} from "@/i18n/navigation";
 import {bookingPrice, validParticipantCount} from "@/lib/demo/capacity";
-import {addDays, appointmentRange, appointmentTimeLabel, availableDemoSlots, displayDate, type DemoReservation} from "@/lib/demo/data";
+import {addDays, appointmentStart, appointmentRange, appointmentTimeLabel, availableDemoSlots, displayDate, type DemoReservation} from "@/lib/demo/data";
 import {euros, type PaymentMethod} from "@/lib/demo/payments";
 import type {DemoService} from "@/lib/demo/services";
 import {bookingDefaultCountry, bookingExamplePhone, bookingPhoneError, validBookingPhone} from "@/lib/validation/booking-phone";
@@ -25,14 +27,12 @@ const stages = ["schedule", "details", "payment", "review"] as const;
 const freeStages = stages.filter((stage) => stage !== "payment");
 type Stage = (typeof stages)[number] | "complete";
 const emptyDetails = {name: "", email: "", phone: "", phoneCountry: bookingDefaultCountry, consent: false};
-const detailsSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  email: z.email().max(254),
-  consent: z.literal(true),
-});
+type Receipt = Omit<DemoReservation, "history">;
+type Review = {request: BookingRequest; service: DemoService; date: string; time: string; duration: number; settings: PublicBookingSettings};
+type BookingError = NonNullable<Awaited<ReturnType<typeof submitGuestBooking>>["error"]>;
 
 function detailErrors(details: typeof emptyDetails) {
-  const parsed = detailsSchema.safeParse(details);
+  const parsed = bookingDetailsSchema.safeParse(details);
   const fields = parsed.success ? [] : parsed.error.issues.map((issue) => String(issue.path[0]));
   const phoneError = bookingPhoneError(details.phone, details.phoneCountry);
   return [
@@ -42,7 +42,7 @@ function detailErrors(details: typeof emptyDetails) {
   ];
 }
 
-export function BookingDemo({initialServiceId}: {initialServiceId?: string}) {
+export function BookingDemo({initialServiceId, bookingSettings}: {initialServiceId?: string; bookingSettings?: PublicBookingSettings}) {
   const {services, appointments, catalogUnavailable} = useDemo();
   const t = useTranslations("Services");
   const activeServices = services.filter((service) => service.active);
@@ -54,10 +54,11 @@ export function BookingDemo({initialServiceId}: {initialServiceId?: string}) {
   if (!initialService) return <p className="demo-panel mt-7" role="status">{t("noActive")}</p>;
 
   // Selling the final place must not remount the flow and discard the confirmation.
-  return <BookingFlow initialService={initialService} key={initialServiceId} services={activeServices} bookableServices={bookableServices} />;
+  return <BookingFlow bookingSettings={bookingSettings} initialService={initialService} key={initialServiceId} services={activeServices} bookableServices={bookableServices} />;
 }
 
-function BookingFlow({initialService, services, bookableServices}: {
+function BookingFlow({initialService, services, bookableServices, bookingSettings}: {
+  bookingSettings?: PublicBookingSettings;
   initialService: DemoService; services: DemoService[]; bookableServices: DemoService[];
 }) {
   const t = useTranslations("BookingDemo");
@@ -67,7 +68,8 @@ function BookingFlow({initialService, services, bookableServices}: {
   const capacity = useTranslations("Capacity");
   const serviceText = useTranslations("Services");
   const locale = useLocale();
-  const {today, settings, appointments, addReservation, persistentAppointments} = useDemo();
+  const booking = useTranslations("PublicBooking");
+  const {today, settings: demoSettings, appointments, addReservation, persistentAppointments} = useDemo();
   const router = useRouter();
   const checking = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -83,7 +85,12 @@ function BookingFlow({initialService, services, bookableServices}: {
   const [validationAttempt, setValidationAttempt] = useState(0);
   const [phoneReset, setPhoneReset] = useState(0);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
-  const [confirmation, setConfirmation] = useState<DemoReservation | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const intent = useRef<{body: string; key: string} | null>(null);
+  const [bookingError, setBookingError] = useState<BookingError | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<"paid" | "unpaid" | "none">();
+  const settings = review?.settings ?? bookingSettings ?? demoSettings;
+  const [confirmation, setConfirmation] = useState<Receipt | null>(null);
   const [submissionError, setSubmissionError] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shouldFocus = useRef(false);
@@ -91,7 +98,7 @@ function BookingFlow({initialService, services, bookableServices}: {
   const errors = validationAttempt ? detailErrors(details) : [];
   const phoneError = errors.find((error) => error === "phone" || error === "phoneRequired");
   const selectedService = services.find((item) => item.id === serviceId);
-  const service = selectedService ?? initialService;
+  const service = review?.service ?? selectedService ?? initialService;
   const group = service.serviceType === "group";
   const participantCount = confirmation?.participantCount ?? (group ? quantity : 1);
   const participantLabel = capacity(confirmation?.participantTerm ?? service.participantTerm);
@@ -103,7 +110,7 @@ function BookingFlow({initialService, services, bookableServices}: {
   const chosenDate = date ? displayDate(date, locale) : "";
   const selectedSlot = slots.find((slot) => slot.slotId === slotId && slot.date === date &&
     (!persistentAppointments || (slot.time === pickedInterval?.time && slot.duration === pickedInterval.duration)));
-  const chosenAppointment = confirmation ?? selectedSlot;
+  const chosenAppointment = confirmation ?? review ?? selectedSlot;
   const remaining = selectedSlot?.availablePlaces ?? 0;
   const slotAvailable = !!selectedService && validParticipantCount(service.serviceType, participantCount, remaining);
   const paymentAvailable = method && settings.methods[method] && slotAvailable;
@@ -126,11 +133,74 @@ function BookingFlow({initialService, services, bookableServices}: {
     if (validationAttempt) detailsForm.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [validationAttempt]);
 
+  function fieldError(field: string) {
+    if (bookingSettings && field === "email") return booking("emailError");
+    if (bookingSettings && field === "consent") return booking("consentError");
+    return t(`error_${field}`);
+  }
+
   function navigate(next: Stage) {
     shouldFocus.current = true;
     setValidationAttempt(0);
     setSubmissionError(false);
+    setBookingError(null);
+    if (next !== "review") setReview(null);
     setStage(next);
+  }
+
+  function freezeReview() {
+    if (!bookingSettings || !selectedSlot) return;
+    const start = appointmentStart(selectedSlot);
+    const phone = validBookingPhone(details.phone, details.phoneCountry);
+    if (!phone || !details.consent) return;
+    const payload = {
+      slot_id: slotId, slug: service.id, starts_at: new Date(start).toISOString(),
+      ends_at: new Date(start + selectedSlot.duration * 60000).toISOString(),
+      count: participantCount, unit_cents: unitPriceCents, total_cents: price, pricing_mode: pricingMode,
+      participant_term: service.participantTerm, method: isFree ? null : method, policy_version: bookingSettings.version,
+      locale: language, name: details.name.trim(), email: details.email.trim(), phone: phone.number,
+      phoneCountry: details.phoneCountry, consent: true,
+    } as const;
+    const body = JSON.stringify(payload);
+    if (intent.current?.body !== body) intent.current = {body, key: crypto.randomUUID()};
+    setReview({request: {...payload, key: intent.current.key}, service, date, time: selectedSlot.time,
+      duration: selectedSlot.duration, settings: bookingSettings});
+  }
+
+  async function confirmBooking() {
+    if (!review || checking.current || submitted.current) return;
+    checking.current = true;
+    setBusy(true);
+    setBookingError(null);
+    try {
+      const result = await submitGuestBooking(review.request);
+      if (result.error) {
+        if (result.error === "changed" || result.error === "invalid") {
+          navigate("schedule");
+          setSlotId("");
+          setDetails(current => ({...current, consent: false}));
+          router.refresh();
+        }
+        setBookingError(result.error);
+        return;
+      }
+      const q = review.request;
+      submitted.current = true;
+      setConfirmation({reference: result.reference, status: result.status, slotId: q.slot_id, serviceId: q.slug,
+        serviceName: review.service.name, date: review.date, time: review.time, duration: review.duration,
+        participantCount: q.count, participantTerm: q.participant_term, pricingMode: q.pricing_mode,
+        unitPriceCents: q.unit_cents, totalPriceCents: q.total_cents});
+      setPaymentStatus(result.paymentStatus);
+      intent.current = null;
+      setDetails(emptyDetails);
+      navigate("complete");
+      router.refresh();
+    } catch {
+      setBookingError("retry");
+    } finally {
+      checking.current = false;
+      setBusy(false);
+    }
   }
 
   async function advance(next: Stage) {
@@ -154,7 +224,10 @@ function BookingFlow({initialService, services, bookableServices}: {
         setSubmissionError(true);
         router.refresh();
       } else if (next === "complete") completePreview();
-      else navigate(next);
+      else {
+        if (next === "review") freezeReview();
+        navigate(next);
+      }
     } catch {
       setReadFailed(true);
     } finally {
@@ -190,13 +263,13 @@ function BookingFlow({initialService, services, bookableServices}: {
   }
 
   if (stage === "schedule" && !bookableServices.length) {
-    return <p className="demo-panel mt-7" role="status">{submissionError ? t("slotNoLongerAvailable") : persistentAppointments ? t("noAvailableAppointments") : serviceText("noActive")}</p>;
+    return <p className="demo-panel mt-7" role="status">{bookingError ? booking(bookingError) : submissionError ? t("slotNoLongerAvailable") : persistentAppointments ? t("noAvailableAppointments") : serviceText("noActive")}</p>;
   }
 
   const times = slots.filter((slot) => slot.date === date);
   const priceSummary = isFree ? (
     <p className="rounded-2xl border border-[#c9a96e]/45 bg-[#fffaf3] p-4 text-sm sm:p-5">
-      {group && <span className="mb-2 flex flex-wrap justify-between gap-2">{paymentText("servicePrice")} <strong>{euros(price, locale)}</strong></span>}
+      {(group || bookingSettings) && <span className="mb-2 flex flex-wrap justify-between gap-2">{paymentText("servicePrice")} <strong>{euros(price, locale)}</strong></span>}
       <strong className="mr-2">{common("free")}</strong>{t("noPaymentRequired")}
     </p>
   ) : method && <PaymentSummary method={method} price={price} />;
@@ -219,7 +292,7 @@ function BookingFlow({initialService, services, bookableServices}: {
           </span>
         </dd>
       </div>
-      {group && <>
+      {(group || (bookingSettings && confirmation)) && <>
         <div className="flex flex-wrap justify-between gap-2 border-t border-[#493426]/12 pt-4">
           <dt className="text-[#68584d]">{participantLabel}</dt>
           <dd className="font-semibold tabular-nums">{participantCount}</dd>
@@ -237,7 +310,7 @@ function BookingFlow({initialService, services, bookableServices}: {
       <article className="min-w-0 rounded-[1.75rem] border border-[#493426]/10 bg-white p-3.5 shadow-[0_15px_48px_rgba(73,52,38,0.07)] min-[375px]:p-5 sm:p-8">
         <fieldset className="min-w-0" disabled={busy} aria-busy={busy}>
         {stage !== "complete" && (
-          <ol aria-label={t("progress")} className={`mb-7 grid grid-cols-2 gap-2 text-sm sm:gap-4 ${isFree ? "min-[390px]:grid-cols-3" : "min-[390px]:grid-cols-4"}`}>
+          <ol aria-label={bookingSettings ? booking("progress") : t("progress")} className={`mb-7 grid grid-cols-2 gap-2 text-sm sm:gap-4 ${isFree ? "min-[390px]:grid-cols-3" : "min-[390px]:grid-cols-4"}`}>
             {(isFree ? freeStages : stages).map((step, index) => {
               const isCurrent = stage === step;
               return (
@@ -249,12 +322,13 @@ function BookingFlow({initialService, services, bookableServices}: {
           </ol>
         )}
         {stage === "complete" && <span className="mb-5 inline-grid size-14 place-items-center rounded-full bg-[#f3e5d2] text-[#493426]"><Check aria-hidden="true" size={27} /></span>}
-        <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{t(stage === "complete" ? completionTitle : `${stage}Title`)}</h2>
-        <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{t(stage === "complete" ? completionHint : `${stage}Hint`)}</p>
+        <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{bookingSettings && stage === "details" ? booking("detailsTitle") : t(stage === "complete" ? completionTitle : `${stage}Title`)}</h2>
+        <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{bookingSettings && stage !== "schedule" ? booking(stage === "complete" ? "receiptHint" : `${stage}Hint`) : t(stage === "complete" ? completionHint : `${stage}Hint`)}</p>
         {busy && <p role="status">{t("checkingAvailability")}</p>}
+        {bookingError && <p className="mb-4 field-error" role="alert">{booking(bookingError)}</p>}
         {readFailed && <p className="mb-4 field-error" role="alert">{t("scheduleUnavailable")}</p>}
         {stage === "schedule" && submissionError && <p className="mb-4 field-error" role="alert">{t("slotNoLongerAvailable")}</p>}
-        {stage !== "schedule" && stage !== "complete" && (!slotAvailable || submissionError) && (
+        {stage !== "schedule" && stage !== "complete" && !review && (!slotAvailable || submissionError) && (
           <div className="mb-5 rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]">
             <p role="alert">{t("slotNoLongerAvailable")}</p>
             <button className={`${buttonStyles("secondary")} mt-2`} onClick={() => navigate("schedule")} type="button">{t("chooseAnotherAppointment")}</button>
@@ -347,7 +421,7 @@ function BookingFlow({initialService, services, bookableServices}: {
               <div className="rounded-xl bg-[#f8e6df] p-4 text-sm leading-6 text-[#842f22]" role="alert">
                 <p className="font-semibold">{t("validation")}</p>
                 <ul className="list-disc pl-5">
-                  {errors.map((error) => <li key={error}>{t(`error_${error}`)}</li>)}
+                  {errors.map((error) => <li key={error}>{fieldError(error)}</li>)}
                 </ul>
               </div>
             )}
@@ -356,7 +430,7 @@ function BookingFlow({initialService, services, bookableServices}: {
                 <label className={field === "name" ? "block min-w-0 sm:col-span-2" : "block min-w-0"} key={field}>
                   <span className="field-label">{t(field)}</span>
                   <input aria-describedby={errors.includes(field) ? `booking-${field}-error` : undefined} aria-invalid={errors.includes(field)} autoComplete="off" className="field-input min-w-0" maxLength={field === "name" ? 100 : 254} onChange={(event) => setDetails((current) => ({...current, [field]: event.target.value}))} required spellCheck={false} type={field === "email" ? "email" : "text"} value={details[field]} />
-                  {errors.includes(field) && <span className="field-error block" id={`booking-${field}-error`}>{t(`error_${field}`)}</span>}
+                  {errors.includes(field) && <span className="field-error block" id={`booking-${field}-error`}>{fieldError(field)}</span>}
                 </label>
               ))}
               <BookingPhoneInput
@@ -383,11 +457,12 @@ function BookingFlow({initialService, services, bookableServices}: {
                 {service.participantTerm === "children" && <p className="mt-2 text-sm text-[#68584d]">{capacity("parentHint")}</p>}
               </fieldset>
             )}
+            {bookingSettings && settings.policy[language] && <p className="whitespace-pre-wrap text-sm">{settings.policy[language]}</p>}
             <label className="flex items-start gap-3 text-sm leading-6">
               <input aria-describedby={errors.includes("consent") ? "booking-consent-error" : undefined} aria-invalid={errors.includes("consent")} checked={details.consent} className="mt-1 size-4 shrink-0 accent-[#493426] aria-invalid:ring-2 aria-invalid:ring-[#9c3d2c]" onChange={(event) => setDetails((current) => ({...current, consent: event.target.checked}))} required type="checkbox" />
-              {t("consent")}
+              {bookingSettings ? booking("consent") : t("consent")}
             </label>
-            {errors.includes("consent") && <p className="field-error" id="booking-consent-error">{t("error_consent")}</p>}
+            {errors.includes("consent") && <p className="field-error" id="booking-consent-error">{fieldError("consent")}</p>}
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("schedule")} type="button">{t("back")}</button>
               <button className={buttonStyles()} disabled={!slotAvailable} type="submit">{t("continue")}</button>
@@ -397,7 +472,7 @@ function BookingFlow({initialService, services, bookableServices}: {
 
         {stage === "payment" && (
           <div className="space-y-5">
-            <PaymentOptions method={paymentAvailable ? method : null} onMethod={setMethod} price={price} settings={settings} />
+            <PaymentOptions persistent={!!bookingSettings} method={paymentAvailable ? method : null} onMethod={setMethod} price={price} settings={settings} />
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
               <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => advance("review")} type="button">{t("continue")}</button>
@@ -412,15 +487,15 @@ function BookingFlow({initialService, services, bookableServices}: {
               {(["name", "email", "phone"] as const).map((field) => <div key={field}><dt className="text-[#68584d]">{t(field)}</dt><dd className="mt-1 font-semibold">{field === "phone" ? validBookingPhone(details.phone, details.phoneCountry)?.formatInternational() ?? details.phone : details[field]}</dd></div>)}
             </dl>
             {priceSummary}
-            {!isFree && (
+            {(bookingSettings ? !!settings.policy[language] : !isFree) && (
               <details className="mt-5 rounded-xl border border-[#493426]/14 px-4 py-3 text-sm">
                 <summary className="cursor-pointer font-semibold">{paymentText("policy")}</summary>
                 <p className="mt-2 whitespace-pre-wrap break-words leading-6">{settings.policy[language] || paymentText("examplePolicy")}</p>
               </details>
             )}
             <div className="mt-5 flex flex-wrap gap-3">
-              <button className={buttonStyles("secondary")} onClick={() => navigate(isFree ? "details" : "payment")} type="button">{t("back")}</button>
-              <button className={buttonStyles()} disabled={!canConfirm} onClick={() => advance("complete")} type="button">{t("demoConfirm")}</button>
+              <button className={buttonStyles("secondary")} disabled={bookingError === "retry"} onClick={() => navigate(isFree ? "details" : "payment")} type="button">{t("back")}</button>
+              <button className={buttonStyles()} disabled={bookingSettings ? !review : !canConfirm} onClick={() => bookingSettings ? confirmBooking() : advance("complete")} type="button">{bookingSettings ? booking("confirm") : t("demoConfirm")}</button>
             </div>
           </>
         )}
@@ -430,6 +505,7 @@ function BookingFlow({initialService, services, bookableServices}: {
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#fff8ee] p-5 pt-1">
                 {summary}
+                {paymentStatus && <p className="mt-4 text-sm">{booking(paymentStatus)}</p>}
                 <p className="mt-4 text-sm">{paymentText("bookingReference")} <strong>{confirmation?.reference}</strong></p>
                 {confirmation && (
                   <p className="mt-3 text-sm">
@@ -442,7 +518,7 @@ function BookingFlow({initialService, services, bookableServices}: {
             <div className="mt-6 flex flex-wrap gap-3">
               <button className={buttonStyles()} onClick={() => {
                 submitted.current = false;
-                setDate(""); setSlotId(""); setQuantity(1); setMethod(null); setConfirmation(null); navigate("schedule");
+                setDate(""); setSlotId(""); setQuantity(1); setMethod(null); setConfirmation(null); setPaymentStatus(undefined); navigate("schedule");
               }} type="button">{t("restart")}</button>
               <Link className={buttonStyles("secondary")} href="/">{t("home")}</Link>
             </div>

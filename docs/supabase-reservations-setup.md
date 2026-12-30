@@ -1,6 +1,6 @@
 # E1 · Reservation and payment database
 
-E1 adds database operations. The deployed booking flow still creates tab-local reservations and payments. D2 hosted acceptance checks remain open. Install E1 only in the intended QA project until its integration checks are complete.
+E1 adds database operations. Public booking defaults to tab-local reservations and payments. See [Phase E2 public booking setup](./supabase-public-booking-setup.md) to enable persistent intake. D2 hosted acceptance checks remain open. Install E1 only in the intended QA project until its integration checks are complete.
 
 ## Apply in order
 

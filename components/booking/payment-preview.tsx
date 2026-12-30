@@ -3,7 +3,7 @@
 import {Banknote, Circle, CircleCheck, CreditCard} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 
-import {euros, paymentMethods, type PaymentMethod, type PaymentSettings} from "@/lib/demo/payments";
+import {euros, paymentMethods, type PaymentMethod} from "@/lib/demo/payments";
 
 const icons = {card: CreditCard, appointment: Banknote};
 
@@ -21,17 +21,19 @@ function CardBrands() {
     </span>
   );
 }
-export function PaymentOptions({settings, price, method, onMethod}: {
-  settings: PaymentSettings;
+export function PaymentOptions({settings, price, method, onMethod, persistent = false}: {
+  persistent?: boolean;
+  settings: {methods: Record<PaymentMethod, boolean>};
   price: number;
   method: PaymentMethod | null;
   onMethod: (method: PaymentMethod) => void;
 }) {
   const t = useTranslations("Payments");
   const locale = useLocale();
+  const booking = useTranslations("PublicBooking");
   const methods = paymentMethods.filter((item) => settings.methods[item]);
 
-  if (!methods.length) return <p className="rounded-xl bg-[#f7ebd8] p-4 leading-6" role="status">{t("noMethods")}</p>;
+  if (!methods.length) return <p className="rounded-xl bg-[#f7ebd8] p-4 leading-6" role="status">{persistent ? booking("noMethods") : t("noMethods")}</p>;
 
   return (
     <>
@@ -48,7 +50,7 @@ export function PaymentOptions({settings, price, method, onMethod}: {
                   <Icon aria-hidden="true" className="shrink-0 text-[#92543b]" size={20} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{t(item)}</span>
-                    <span className="mt-1 block text-sm leading-6 text-[#68584d]">{t(`${item}Hint`, {price: euros(price, locale)})}</span>
+                    <span className="mt-1 block text-sm leading-6 text-[#68584d]">{persistent && item === "card" ? booking("qaCard") : t(`${item}Hint`, {price: euros(price, locale)})}</span>
                     {item === "card" && <CardBrands />}
                   </span>
                   <Indicator aria-hidden="true" className="shrink-0 text-[#92543b]" size={17} />
