@@ -35,6 +35,7 @@ const DemoContext = createContext<{
   now: number;
   services: DemoService[];
   persistentServices: boolean;
+  persistentAppointments: boolean;
   catalogUnavailable: boolean;
   saveService: (service: ServiceDraft, id?: string) => boolean;
   checkServiceDuration: (id: string, duration: number) => AppointmentConflict | undefined;
@@ -108,9 +109,11 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
 }
 
 // Both route groups share the same in-tab booking ledger, with a catalog scoped to the viewer.
-export function ServiceScope({children, catalog, unavailable = false}: {
-  children: ReactNode; catalog?: DemoService[]; unavailable?: boolean;
+export function ServiceScope({children, catalog: scopedCatalog, databaseSlots, unavailable = false}: {
+  children: ReactNode; catalog?: DemoService[]; databaseSlots?: DemoSlot[]; unavailable?: boolean;
 }) {
+  const outer = useContext(DemoContext);
+  const catalog = scopedCatalog ?? (outer?.persistentServices ? outer.services : undefined);
   const store = useContext(SharedDemo);
   if (!store) throw new Error("Missing demo store");
   const {today, now, setServices, servicesRef, meditations, setMeditations, meditationSales, setMeditationSales,
@@ -119,7 +122,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
   const services = catalog ?? store.services;
   const currentServices = () => catalog ?? servicesRef.current;
   const {slots, reservations, records} = bookings;
-  const appointments = deriveAppointments(slots, reservations, services, now);
+  const appointments = deriveAppointments(databaseSlots ?? slots, databaseSlots ? [] : reservations, services, now);
 
   function commitBookings(next: typeof bookings) {
     bookingsRef.current = next;
@@ -128,6 +131,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
 
   function serviceInUse(id: string) {
     if (catalog && initialServices.some(service => service.id === id)) return true;
+    if (databaseSlots) return appointments.some(item => item.serviceId === id);
     const current = bookingsRef.current;
     return current.slots.some((slot) => slot.serviceId === id && appointmentStart(slot) > Date.now())
       || current.reservations.some((reservation) => reservation.serviceId === id && isActiveReservation(reservation, Date.now()));
@@ -135,6 +139,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
 
   function checkServiceDuration(id: string, duration: number) {
     const current = bookingsRef.current;
+    if (databaseSlots) return serviceDurationConflict(id, duration, appointments);
     return serviceDurationConflict(id, duration, deriveAppointments(current.slots, current.reservations, currentServices(), Date.now()));
   }
 
@@ -234,6 +239,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
   }
 
   function saveSlot(draft: DemoSlot): SlotSaveResult {
+    if (databaseSlots) return {ok: false, reason: "invalid"};
     const current = bookingsRef.current;
     const time = Date.now();
     const existing = current.slots.find((item) => item.id === draft.id);
@@ -259,6 +265,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
   }
 
   function removeSlot(id: string) {
+    if (databaseSlots) return false;
     const current = bookingsRef.current;
     const slot = current.slots.find((item) => item.id === id);
     if (!slot || activeReservationsForSlot(current.reservations, id, Date.now()).length) return false;
@@ -270,7 +277,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
     const current = bookingsRef.current;
     const time = Date.now();
     const service = currentServices().find((item) => item.id === selection.serviceId && item.active);
-    const schedule = deriveAppointments(current.slots, current.reservations, currentServices(), time);
+    const schedule = deriveAppointments(databaseSlots ?? current.slots, databaseSlots ? [] : current.reservations, currentServices(), time);
     const slot = schedule.find((item) => item.slotId === selection.slotId);
     if (!service || !slot?.bookable || slot.serviceId !== service.id || slot.date !== selection.date || slot.time !== selection.time) return null;
     const {participantCount} = selection;
@@ -282,7 +289,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
     if (requiresPayment && (!method || !settings.methods[method])) return null;
 
     const snapshot = {
-      slotId: slot.slotId, date: slot.date, time: slot.time, serviceId: service.id,
+      slotId: databaseSlots ? `preview-${slot.slotId}` : slot.slotId, date: slot.date, time: slot.time, serviceId: service.id,
       participantCount, participantTerm: service.participantTerm, ...price,
       reference: `DEMO-${nextIdRef.current++}`,
       serviceName: {...service.name}, duration: slot.duration,
@@ -370,7 +377,7 @@ export function ServiceScope({children, catalog, unavailable = false}: {
 
   return (
     <DemoContext.Provider value={{
-      today, now, services, persistentServices: !!catalog, catalogUnavailable: unavailable, saveService, checkServiceDuration, removeService, serviceInUse, appointments, saveSlot, removeSlot,
+      today, now, services, persistentServices: !!catalog, persistentAppointments: databaseSlots !== undefined, catalogUnavailable: unavailable || !!outer?.catalogUnavailable, saveService, checkServiceDuration, removeService, serviceInUse, appointments, saveSlot, removeSlot,
       meditations, saveMeditation, removeMeditation,
       meditationSales, unlockedMeditationIds, purchaseMeditation, refundMeditation,
       settings, setSettings, reservations, records, addReservation, updateReservationStatus, confirmPaymentAction,

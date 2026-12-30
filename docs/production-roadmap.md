@@ -264,7 +264,7 @@ Each checkpoint is a separately reviewable change. Paths marked new are proposed
 ### D. Persist studio availability
 
 - [ ] **Objective and dependencies.** After C, staff can maintain a single non-overlapping studio calendar. No customer intake is required to exercise this phase.
-- [ ] **Codex / files.** Adapt `lib/demo/data.ts` helpers, `demo-availability.tsx`, `appointment-display.tsx`, calendar/dashboard/workshop reads and service-duration editing. The migration adds appointment slots, range exclusion, indexes, schedule write functions and safe availability query.
+- [x] **D1 and D2 implementation.** D1 supplies the schedule constraints and RPCs. D2 connects public booking and staff appointment management, calendar, dashboard and workshop reads. Local PostgreSQL verified the staff UUID mapping for inactive services. Mocked RPC checks verified write authorization, overlap and stale-edit handling. Local browser checks verified the English and Slovenian Harmony calendar and availability rechecks. [QA setup and hosted checks](./supabase-appointments-setup.md)
 - [ ] **Manual configuration.** Owner supplies actual future availability separately from fictional QA dates.
 - [ ] **Acceptance and verification.** Compare public and staff date/range labels in both locales. Check exact duplicates, cross-service and overnight overlaps, adjacent intervals, past times, both DST transitions, duration changes and two simultaneous slot creations. Confirm the QA Harmony pair appears on the same day.
 - [ ] **Rollback.** Close schedule editing, keep existing intervals, restore prior compatible read projection and reconcile any staff edits before reopening.

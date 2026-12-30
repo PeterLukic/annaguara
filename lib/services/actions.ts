@@ -1,6 +1,7 @@
 "use server";
 
 import {revalidatePath} from "next/cache";
+import {appointmentsDataMode} from "@/lib/appointments/mode";
 import {staffAccess} from "@/lib/admin/access";
 import {deriveAppointments, initialAdminSlots, seedDemoReservations, serviceDurationConflict, todayInLjubljana} from "@/lib/demo/data";
 import {validateServiceDraft} from "@/lib/demo/service-validation";
@@ -23,7 +24,7 @@ export async function changeService(command: CatalogCommand): Promise<CatalogRes
       if (!draft.image || draft.image.startsWith("data:") || Object.keys(validateServiceDraft(draft)).length) return "failed";
       const services = operation === "save" ? await getAdministrativeServices() : [];
       const current = services.find(item => item.id === slug);
-      if (current && draft.duration !== current.duration) {
+      if (current && draft.duration !== current.duration && appointmentsDataMode() === "demo") {
         const today = todayInLjubljana();
         const schedule = deriveAppointments(initialAdminSlots(today), seedDemoReservations(today), services, Date.now());
         if (serviceDurationConflict(slug, draft.duration, schedule)) return "failed";

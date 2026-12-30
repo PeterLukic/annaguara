@@ -1,6 +1,6 @@
-# QA appointment database · Phase D1
+# QA appointment database and application setup
 
-D1 adds the single-practitioner schedule to PostgreSQL. The application still uses demo appointments. This release requires only SQL in **annaguara-qa**.
+D1 provides the PostgreSQL schedule. D2 connects the public booking calendar and staff tools to it. The owner has verified all six D1 fixtures in **annaguara-qa**. Continue at the D2 section for that project.
 
 ## Execution order
 
@@ -69,7 +69,7 @@ Schedule writers use PostgreSQL's default READ COMMITTED isolation. Staff comman
 
 ## Rollback and remaining work
 
-To suspend QA staff schedule writes while preserving rows, run the following as the operator. Restore the same three EXECUTE grants to `authenticated` after verification. The existing UI continues using demo appointments. Catalog duration/type/archive changes still enforce the installed schedule rules. For a full schema reversal, freeze catalog edits, export the schedule, and remove the two schedule triggers on `public.services` together with the dependent D1 objects in a reviewed rollback transaction.
+To suspend QA staff schedule writes while preserving rows, run the following as the operator. Restore the same three EXECUTE grants to `authenticated` after verification. To return the application to demo appointments, also switch the D2 flag below and redeploy. Catalog duration/type/archive changes still enforce the installed schedule rules. For a full schema reversal, freeze catalog edits, export the schedule, and remove the two schedule triggers on `public.services` together with the dependent D1 objects in a reviewed rollback transaction.
 
 ```sql
 revoke execute on function public.create_appointment(uuid,timestamp,integer),
@@ -77,4 +77,17 @@ revoke execute on function public.create_appointment(uuid,timestamp,integer),
   public.withdraw_appointment(uuid,timestamptz) from authenticated;
 ```
 
-**D2** will connect the staff calendar and availability editor to the RPCs, map service slugs and slot UUIDs into public booking selectors, handle overlap and stale-edit feedback, and verify localized times and the Harmony pair on hosted QA. **Phase E** must lock the slot before checking occupancy, preserve booked intervals, constrain edits and withdrawals on occupied slots, and subtract pending/confirmed places from the public projection. Until then, available places equal slot capacity.
+## D2 · Enable on the QA Preview
+
+1. In **annaguara-qa**, apply [the staff catalog UUID migration](../supabase/migrations/20261230000100_staff_catalog_service_ids.sql) once, after D1. It adds `databaseId` to the authorized catalog read. This identifies the service behind a staff schedule row even after the service is deactivated. The public catalog and five D1 RPC signatures stay the same. Keep the existing six fixtures.
+2. On Vercel **Preview → branch qa**, set `APPOINTMENTS_DATA_MODE=supabase`, `SERVICES_DATA_MODE=supabase`, `DATA_MODE=demo`, `APP_ENV=qa` and `EMAIL_MODE=capture`. Keep the existing QA `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Deploy the reviewed revision with these settings. Appointment mode defaults to `demo` and rejects a persistent schedule paired with a demo catalog.
+3. In separate signed-out browsers open `/en/booking?service=harmony` and `/sl/booking?service=harmony`. Navigate to **the recorded seed anchor +10 days**, including the following month if needed. Expect both 10:30 and 12:30 with CET/CEST appropriate for that date. Check a group quantity, its price and the free meditation flow. An empty published schedule should show an empty state. A failed read should show a localized error.
+4. Sign in as active staff and create a disposable future slot from **Appointments**. Verify its UUID, local time, duration and capacity on the staff schedule. Refresh **Calendar**, **Overview** and public booking in a second browser. The workshop view lists scheduled children and growth workshops. Check that upcoming slots appear in chronological order.
+5. Edit the same slot from two staff windows. After the first saves, the stale window must ask for a fresh edit. Try an exact duplicate and a partial overlap. Check that the existing interval survives. Withdraw the test slot using its confirmation dialog and verify it disappears after refresh. A disabled or ordinary account must be denied a write.
+6. In public booking select a disposable slot, then change its time, withdraw it or lower its group capacity in the staff window. The next forward step or confirmation must recheck the selected UUID, interval, quantity and current price. Use fictional visitor details. A successful confirmation creates only a tab-local reservation and simulated payment. Confirm in a fresh browser that the database slot retains its capacity.
+
+The admin calendar and counts use upcoming, unwithdrawn schedule rows. Separate reservation and payment panels still show demo records. Simulated reservations use local references and consume zero database places, including within the same tab. Other visitors can select the same place until Phase E introduces transactional occupancy. A public recheck cannot hold a place. Open browsers can refresh to see staff changes.
+
+**Application rollback.** Set `APPOINTMENTS_DATA_MODE=demo` for the QA branch and redeploy. The services flag can stay `supabase`. Database slots and completed staff edits remain available for the next cutover. Use the revoke procedure above if direct RPC writes must also be suspended.
+
+**Phase E** will lock a slot before checking occupancy, preserve booked intervals, constrain edits and withdrawals on occupied slots, and subtract pending/confirmed places from public availability.

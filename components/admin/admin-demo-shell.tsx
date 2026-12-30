@@ -24,7 +24,7 @@ const icons = {
   settings: Settings,
 };
 
-export function AdminDemoShell({children}: {children: ReactNode}) {
+export function AdminDemoShell({children, persistentAppointments = false}: {children: ReactNode; persistentAppointments?: boolean}) {
   const t = useTranslations("AdminDemo");
   const demo = useTranslations("Demo");
   const nav = useTranslations("Navigation");
@@ -72,7 +72,7 @@ export function AdminDemoShell({children}: {children: ReactNode}) {
             </ul>
           </nav>
           <main className="min-w-0" id="admin-main">
-            <DemoNotice title={demo("title")}>{t("notice")}</DemoNotice>
+            <DemoNotice title={demo("title")}>{t(persistentAppointments ? "scheduleNotice" : "notice")}</DemoNotice>
             {children}
           </main>
         </div>

@@ -360,6 +360,9 @@
     "ongoing": "In progress · Booking closed"
   },
   "BookingDemo": {
+    "scheduleNotice": "Times come from the studio schedule. Use fictional visitor details. Confirmation only creates a preview in this tab.",
+    "scheduleUnavailable": "The appointment schedule could not be loaded. Please try again.",
+    "checkingAvailability": "Checking availability…",
     "title": "Book an appointment",
     "intro": "Choose a service and try the AnnaGuara booking experience.",
     "notice": "These are example time slots. No real appointment will be booked. Use fictional details only. They are never sent or saved.",
@@ -425,6 +428,16 @@
     "summary": "Appointment summary"
   },
   "AdminDemo": {
+    "scheduleUnavailable": "The appointment schedule could not be loaded. Please try again.",
+    "scheduleStale": "This appointment has changed. Reopen it before making another edit.",
+    "inactiveSlotService": "Choose an active service for this appointment.",
+    "scheduleForbidden": "Your staff session no longer has permission to change appointments.",
+    "scheduleDuplicate": "An appointment already starts at this time. Check the refreshed schedule.",
+    "scheduleNotice": "Appointment changes are shared across browsers. Reservations and payments are simulated in this tab.",
+    "scheduleSaved": "Appointment saved.",
+    "scheduleWithdrawn": "Appointment withdrawn.",
+    "withdrawQuestion": "Withdraw this appointment from the shared schedule?",
+    "overlappingSlot": "This interval overlaps another appointment. Choose a different time.",
     "administration": "Administration",
     "visitWebsite": "Visit website",
     "notice": "All data is fictional. Slot changes stay in this preview and reset when you refresh the page.",

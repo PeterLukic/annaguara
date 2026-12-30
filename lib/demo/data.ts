@@ -62,7 +62,7 @@ export function sampleTimesFor(serviceId: string) {
   return sampleTimes[serviceId] ?? sampleTimes.individual;
 }
 
-export type DemoSlot = {id: string; date: string; time: string; serviceId: string; capacity: number};
+export type DemoSlot = {id: string; date: string; time: string; serviceId: string; capacity: number; duration?: number; version?: string};
 export const appointmentStatuses = ["available", "pending", "booked", "partial", "full"] as const;
 export type AppointmentStatus = (typeof appointmentStatuses)[number];
 export type Appointment = Omit<DemoSlot, "id"> & {
@@ -85,7 +85,7 @@ const businessClock = new Intl.DateTimeFormat("en-CA", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-function localDateTime(now: number) {
+export function localDateTime(now: number) {
   const parts = businessClock.formatToParts(now);
   const part = (key: string) => parts.find((value) => value.type === key)?.value;
   return `${part("year")}-${part("month")}-${part("day")}T${part("hour")}:${part("minute")}`;
@@ -192,7 +192,7 @@ export function deriveAppointments(slots: DemoSlot[], reservations: DemoReservat
     appointments.push({
       ...slot, slotId, serviceType: service.serviceType, serviceName: service.name,
       // Everyone joining an occupied slot shares the same original interval.
-      duration: activeReservations[0]?.duration ?? service.duration,
+      duration: activeReservations[0]?.duration ?? slot.duration ?? service.duration,
       activeReservations, occupiedPlaces, confirmedPlaces, pendingPlaces, availablePlaces, status,
       bookable: service.active && start > now && availablePlaces > 0,
     });

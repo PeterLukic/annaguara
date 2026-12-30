@@ -217,17 +217,26 @@ function ReservationList({reservations, active, quick = false}: {
 
 function Workshops() {
   const t = useTranslations("AdminDemo");
-  const {today, services, persistentServices} = useDemo();
+  const {today, services, appointments, persistentServices, persistentAppointments} = useDemo();
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
 
+  const workshops = persistentAppointments
+    ? appointments.filter(item => item.serviceId === "children" || item.serviceId === "growth").map(item => ({
+      id: item.slotId, name: item.serviceName, date: item.date, time: item.time, places: item.bookable ? item.availablePlaces : 0,
+    }))
+    : ["children", "growth"].map((id, index) => ({
+      id, name: (services.find(service => service.id === id) ?? (!persistentServices ? seedServices.find(service => service.id === id) : undefined))?.name,
+      date: addDays(today, 9 + index * 6), time: index ? "17:00" : "15:00", places: index ? 8 : 6,
+    }));
+  if (!workshops.length) return <p role="status">{t("noAppointments")}</p>;
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
-      {(["children", "growth"] as const).map((item, index) => (
-        <li className="demo-panel" key={item}>
-          <h2 className="font-serif text-2xl break-words">{(services.find((service) => service.id === item) ?? (!persistentServices ? seedServices.find((service) => service.id === item) : undefined))?.name[language]}</h2>
-          <p className="mt-2 leading-7 text-[#68584d]">{displayDate(addDays(today, 9 + index * 6), locale)} · {appointmentTimeLabel({date: addDays(today, 9 + index * 6), time: index ? "17:00" : "15:00"})}</p>
-          <p className="mt-1 text-sm font-semibold text-[#79523b]">{t("places", {count: index ? 8 : 6})}</p>
+      {workshops.map(item => (
+        <li className="demo-panel" key={item.id}>
+          <h2 className="font-serif text-2xl break-words">{item.name?.[language]}</h2>
+          <p className="mt-2 leading-7 text-[#68584d]">{displayDate(item.date, locale)} · {appointmentTimeLabel(item)}</p>
+          <p className="mt-1 text-sm font-semibold text-[#79523b]">{t("places", {count: item.places})}</p>
         </li>
       ))}
     </ul>

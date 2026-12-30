@@ -360,6 +360,9 @@
     "ongoing": "V teku · Prijave so zaključene"
   },
   "BookingDemo": {
+    "scheduleNotice": "Termini so iz razporeda studia. Uporabite izmišljene podatke. Potrditev ustvari le predogled v tem zavihku.",
+    "scheduleUnavailable": "Razporeda terminov ni bilo mogoče naložiti. Poskusite znova.",
+    "checkingAvailability": "Preverjanje razpoložljivosti …",
     "title": "Rezerviraj termin",
     "intro": "Izberite storitev in preizkusite, kako bi potekala rezervacija pri AnnaGuari.",
     "notice": "Prikazani termini so izmišljeni. Ne boste rezervirali dejanskega termina. Uporabite samo izmišljene podatke, ki se ne pošljejo ali shranijo.",
@@ -425,6 +428,16 @@
     "summary": "Povzetek termina"
   },
   "AdminDemo": {
+    "scheduleUnavailable": "Razporeda terminov ni bilo mogoče naložiti. Poskusite znova.",
+    "scheduleStale": "Termin je bil spremenjen. Pred urejanjem ga ponovno odprite.",
+    "inactiveSlotService": "Za ta termin izberite aktivno storitev.",
+    "scheduleForbidden": "Vaša prijava ne omogoča več spreminjanja terminov.",
+    "scheduleDuplicate": "Ob tej uri se že začne drug termin. Preverite osveženi razpored.",
+    "scheduleNotice": "Spremembe terminov so vidne v vseh brskalnikih. Rezervacije in plačila so simulirani v tem zavihku.",
+    "scheduleSaved": "Termin je shranjen.",
+    "scheduleWithdrawn": "Termin je umaknjen.",
+    "withdrawQuestion": "Želite umakniti ta termin iz skupnega razporeda?",
+    "overlappingSlot": "Termin se prekriva z drugim terminom. Izberite drug čas.",
     "administration": "Administracija",
     "visitWebsite": "Na spletno mesto",
     "notice": "Vsi podatki so izmišljeni. Spremembe terminov so vidne v tem predogledu in se ob osvežitvi strani ponastavijo.",

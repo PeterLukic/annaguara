@@ -1,5 +1,7 @@
 "use client";
 
+import {useRouter} from "next/navigation";
+import {checkBookingSelection} from "@/lib/appointments/actions";
 import {ArrowRight, CalendarDays, Check, Clock3, Minus, Plus} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useRef, useState} from "react";
@@ -65,11 +67,16 @@ function BookingFlow({initialService, services, bookableServices}: {
   const capacity = useTranslations("Capacity");
   const serviceText = useTranslations("Services");
   const locale = useLocale();
-  const {today, settings, appointments, addReservation} = useDemo();
+  const {today, settings, appointments, addReservation, persistentAppointments} = useDemo();
+  const router = useRouter();
+  const checking = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [readFailed, setReadFailed] = useState(false);
   const [currentStage, setStage] = useState<Stage>("schedule");
   const [serviceId, setServiceId] = useState(initialService.id);
   const [date, setDate] = useState("");
   const [slotId, setSlotId] = useState("");
+  const [pickedInterval, setPickedInterval] = useState<{time: string; duration: number}>();
   const [quantity, setQuantity] = useState(1);
   const submitted = useRef(false);
   const [details, setDetails] = useState(emptyDetails);
@@ -94,7 +101,8 @@ function BookingFlow({initialService, services, bookableServices}: {
   const slots = availableDemoSlots(appointments, service.id);
   const availableDates = new Set(slots.map((slot) => slot.date));
   const chosenDate = date ? displayDate(date, locale) : "";
-  const selectedSlot = slots.find((slot) => slot.slotId === slotId && slot.date === date);
+  const selectedSlot = slots.find((slot) => slot.slotId === slotId && slot.date === date &&
+    (!persistentAppointments || (slot.time === pickedInterval?.time && slot.duration === pickedInterval.duration)));
   const chosenAppointment = confirmation ?? selectedSlot;
   const remaining = selectedSlot?.availablePlaces ?? 0;
   const slotAvailable = !!selectedService && validParticipantCount(service.serviceType, participantCount, remaining);
@@ -125,6 +133,36 @@ function BookingFlow({initialService, services, bookableServices}: {
     setStage(next);
   }
 
+  async function advance(next: Stage) {
+    if (!selectedSlot || !slotAvailable || checking.current) return;
+    if (!persistentAppointments) {
+      if (next === "complete") completePreview();
+      else navigate(next);
+      return;
+    }
+    checking.current = true;
+    setBusy(true);
+    setReadFailed(false);
+    try {
+      const result = await checkBookingSelection({id: slotId, slug: service.id, date, time: selectedSlot.time,
+        duration: selectedSlot.duration, count: participantCount, priceCents: service.priceCents,
+        pricingMode: service.pricingMode, serviceType: service.serviceType, participantTerm: service.participantTerm});
+      if (result === "unavailable") setReadFailed(true);
+      else if (result === "changed") {
+        navigate("schedule");
+        setSlotId("");
+        setSubmissionError(true);
+        router.refresh();
+      } else if (next === "complete") completePreview();
+      else navigate(next);
+    } catch {
+      setReadFailed(true);
+    } finally {
+      checking.current = false;
+      setBusy(false);
+    }
+  }
+
   function validateDetails() {
     if (!slotAvailable) return;
     if (detailErrors(details).length) {
@@ -134,7 +172,7 @@ function BookingFlow({initialService, services, bookableServices}: {
     const phone = validBookingPhone(details.phone, details.phoneCountry);
     if (!phone) return;
     setDetails((current) => ({...current, phone: phone.number}));
-    navigate(isFree ? "review" : "payment");
+    void advance(isFree ? "review" : "payment");
   }
 
   function completePreview() {
@@ -152,7 +190,7 @@ function BookingFlow({initialService, services, bookableServices}: {
   }
 
   if (stage === "schedule" && !bookableServices.length) {
-    return <p className="demo-panel mt-7" role="status">{serviceText("noActive")}</p>;
+    return <p className="demo-panel mt-7" role="status">{submissionError ? t("slotNoLongerAvailable") : persistentAppointments ? t("noAvailableAppointments") : serviceText("noActive")}</p>;
   }
 
   const times = slots.filter((slot) => slot.date === date);
@@ -197,6 +235,7 @@ function BookingFlow({initialService, services, bookableServices}: {
   return (
     <div className="mt-7 grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,0.38fr)]">
       <article className="min-w-0 rounded-[1.75rem] border border-[#493426]/10 bg-white p-3.5 shadow-[0_15px_48px_rgba(73,52,38,0.07)] min-[375px]:p-5 sm:p-8">
+        <fieldset className="min-w-0" disabled={busy} aria-busy={busy}>
         {stage !== "complete" && (
           <ol aria-label={t("progress")} className={`mb-7 grid grid-cols-2 gap-2 text-sm sm:gap-4 ${isFree ? "min-[390px]:grid-cols-3" : "min-[390px]:grid-cols-4"}`}>
             {(isFree ? freeStages : stages).map((step, index) => {
@@ -212,6 +251,9 @@ function BookingFlow({initialService, services, bookableServices}: {
         {stage === "complete" && <span className="mb-5 inline-grid size-14 place-items-center rounded-full bg-[#f3e5d2] text-[#493426]"><Check aria-hidden="true" size={27} /></span>}
         <h2 className="scroll-mt-24 font-serif text-3xl leading-tight sm:text-4xl" ref={titleRef} tabIndex={-1}>{t(stage === "complete" ? completionTitle : `${stage}Title`)}</h2>
         <p className="mb-6 mt-3 max-w-xl leading-7 text-[#68584d]">{t(stage === "complete" ? completionHint : `${stage}Hint`)}</p>
+        {busy && <p role="status">{t("checkingAvailability")}</p>}
+        {readFailed && <p className="mb-4 field-error" role="alert">{t("scheduleUnavailable")}</p>}
+        {stage === "schedule" && submissionError && <p className="mb-4 field-error" role="alert">{t("slotNoLongerAvailable")}</p>}
         {stage !== "schedule" && stage !== "complete" && (!slotAvailable || submissionError) && (
           <div className="mb-5 rounded-xl bg-[#f8e6df] px-4 py-3 text-sm text-[#842f22]">
             <p role="alert">{t("slotNoLongerAvailable")}</p>
@@ -259,11 +301,14 @@ function BookingFlow({initialService, services, bookableServices}: {
                           : "grid-cols-[repeat(auto-fit,minmax(min(100%,7.25rem),1fr))]"}`}>
                           {times.map((slot) => (
                             <label className="relative min-w-0 cursor-pointer" key={slot.slotId}>
-                              <input checked={slotId === slot.slotId} className="peer sr-only" name="demo-time" onChange={() => {
+                              <input checked={selectedSlot?.slotId === slot.slotId} className="peer sr-only" name="demo-time" onChange={() => {
+                                setSubmissionError(false);
+                                setReadFailed(false);
+                                setPickedInterval({time: slot.time, duration: slot.duration});
                                 setSlotId(slot.slotId);
                                 setQuantity((previous) => Math.min(previous, slot.availablePlaces));
                               }} type="radio" value={slot.slotId} />
-                              <span className={`flex h-full min-h-12 flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center text-sm font-semibold tabular-nums transition-colors duration-200 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#493426] ${slotId === slot.slotId
+                              <span className={`flex h-full min-h-12 flex-col items-center justify-center rounded-xl border px-2 py-2.5 text-center text-sm font-semibold tabular-nums transition-colors duration-200 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#493426] ${selectedSlot?.slotId === slot.slotId
                                 ? "border-[#593a29] bg-[#593a29] text-white"
                                 : "border-[#ddc6a9] bg-white hover:border-[#ad7558] hover:bg-[#f8ecdc]"}`}>
                                 {group ? appointmentRange(slot, locale) : appointmentTimeLabel(slot)}
@@ -282,7 +327,7 @@ function BookingFlow({initialService, services, bookableServices}: {
                 <strong>{service.name[language]}</strong> · {t("noAvailableAppointments")}
               </p>
             )}
-            <button className="group inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-[#75452f] px-5 py-3 font-semibold text-white transition-colors duration-200 enabled:hover:bg-[#593a29] disabled:cursor-not-allowed disabled:bg-[#e8ddcf] disabled:text-[#68584d]" disabled={!slotAvailable} onClick={() => navigate("details")} type="button">
+            <button className="group inline-flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-[#75452f] px-5 py-3 font-semibold text-white transition-colors duration-200 enabled:hover:bg-[#593a29] disabled:cursor-not-allowed disabled:bg-[#e8ddcf] disabled:text-[#68584d]" disabled={!slotAvailable} onClick={() => advance("details")} type="button">
               {t("continueToDetails")}<ArrowRight aria-hidden="true" className="transition-transform motion-safe:group-enabled:group-hover:translate-x-1" size={18} />
             </button>
           </div>
@@ -355,7 +400,7 @@ function BookingFlow({initialService, services, bookableServices}: {
             <PaymentOptions method={paymentAvailable ? method : null} onMethod={setMethod} price={price} settings={settings} />
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
-              <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => navigate("review")} type="button">{t("continue")}</button>
+              <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => advance("review")} type="button">{t("continue")}</button>
             </div>
           </div>
         )}
@@ -375,7 +420,7 @@ function BookingFlow({initialService, services, bookableServices}: {
             )}
             <div className="mt-5 flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate(isFree ? "details" : "payment")} type="button">{t("back")}</button>
-              <button className={buttonStyles()} disabled={!canConfirm} onClick={completePreview} type="button">{t("demoConfirm")}</button>
+              <button className={buttonStyles()} disabled={!canConfirm} onClick={() => advance("complete")} type="button">{t("demoConfirm")}</button>
             </div>
           </>
         )}
@@ -403,6 +448,7 @@ function BookingFlow({initialService, services, bookableServices}: {
             </div>
           </>
         )}
+        </fieldset>
       </article>
       {(stage === "schedule" || stage === "details" || stage === "payment") && (
         <aside className={stage === "schedule"

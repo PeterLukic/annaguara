@@ -19,10 +19,10 @@ const publicRow = z.object({
 // Staff can repair incomplete imports that the public RLS policies hide.
 const editableText = z.object({en: z.string(), sl: z.string()});
 const staffRow = publicRow.extend({
-  version: z.string().min(1), active: z.boolean(), name: editableText, shortDescription: editableText, fullDescription: editableText,
+  databaseId: z.uuid().optional(), version: z.string().min(1), active: z.boolean(), name: editableText, shortDescription: editableText, fullDescription: editableText,
 });
 
-async function publicClient() {
+export async function publicClient() {
   await connection();
   const config = getSupabaseConfig();
   if (!config) throw new Error("Missing service catalog configuration");

@@ -1,6 +1,8 @@
 "use client";
 
 import {useAdminGuard} from "./use-admin-guard";
+import {useRouter} from "next/navigation";
+import {changeAppointment, type WriteFailure, type WriteResult} from "@/lib/appointments/actions";
 import {Pencil, Plus, Trash2} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useRef, useState, type FormEvent} from "react";
@@ -11,14 +13,17 @@ import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
 import {SelectField} from "@/components/ui/select-field";
 import {maxCapacity, parseCapacity} from "@/lib/demo/capacity";
-import {addDays, appointmentRange, appointmentStart, appointmentStatuses, businessTimezoneAbbreviation, displayDate, type Appointment, type AppointmentStatus, type DemoSlot} from "@/lib/demo/data";
+import {addDays, appointmentRange, appointmentStart, appointmentStatuses, findAppointmentConflict, businessTimezoneAbbreviation, displayDate, type Appointment, type AppointmentStatus, type DemoSlot} from "@/lib/demo/data";
 
 type Filter = "all" | AppointmentStatus;
 type SlotDraft = Omit<DemoSlot, "capacity"> & {capacity: string};
 
 export function DemoAvailability({initialDate}: {initialDate?: string}) {
   const verifyStaff = useAdminGuard();
-  const {today, services, appointments, reservations, saveSlot, removeSlot} = useDemo();
+  const {today, services, appointments, reservations, saveSlot, removeSlot, persistentAppointments} = useDemo();
+  const router = useRouter();
+  const writing = useRef(false);
+  const [busy, setBusy] = useState(false);
   const t = useTranslations("AdminDemo");
   const demo = useTranslations("Demo");
   const catalog = useTranslations("ServiceManagement");
@@ -35,24 +40,57 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
   const draftTimezone = businessTimezoneAbbreviation(appointmentStart(draft)) ?? demo("timezone");
   const [filter, setFilter] = useState<Filter>("all");
   const serviceOptions = services.filter((service) => service.active || (draft.id && service.id === draft.serviceId));
-  const serviceId = serviceOptions.some((service) => service.id === draft.serviceId) ? draft.serviceId : activeServices[0]?.id ?? "";
+  const serviceId = persistentAppointments && draft.serviceId ? draft.serviceId : serviceOptions.some((service) => service.id === draft.serviceId) ? draft.serviceId : activeServices[0]?.id ?? "";
   const group = serviceOptions.find((item) => item.id === serviceId)?.serviceType === "group";
   const locked = !!appointments.find((item) => item.slotId === draft.id)?.occupiedPlaces;
   const [feedback, setFeedback] = useState<{message: string; error?: boolean; capacityError?: boolean; existing?: Appointment}>();
   const capacityInput = useRef<HTMLInputElement>(null);
-  const [askDelete, setAskDelete] = useState<string>();
+  const [askDelete, setAskDelete] = useState<Appointment>();
   const editor = useRef<HTMLHeadingElement>(null);
   const actions = useReservationActions();
   const dated = appointments.filter((item) => !dateFilter || item.date === dateFilter);
   const visible = dated.filter((item) => filter === "all" || item.status === filter);
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!await verifyStaff()) return;
-    const result = saveSlot({...draft, serviceId, capacity: parseCapacity(draft.capacity)});
+  function writeError(reason: WriteFailure) {
+    const keys = {invalid: "invalidSlot", past: "pastSlot", invalidCapacity: "capacityError", stale: "scheduleStale",
+      inactive: "inactiveSlotService", forbidden: "scheduleForbidden", unavailable: "scheduleUnavailable",
+      duplicate: "scheduleDuplicate", overlap: "overlappingSlot"} as const;
+    return reason === "invalidCapacity" ? catalog("capacityError", {max: maxCapacity}) : t(keys[reason], {timezone: draftTimezone});
+  }
+
+  async function runWrite(work: () => Promise<void>) {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    try {
+      if (await verifyStaff()) await work();
+    } catch {
+      setFeedback({message: t("scheduleUnavailable"), error: true});
+    } finally {
+      writing.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function savePersistent(slot: DemoSlot): Promise<WriteResult> {
+    const service = services.find(item => item.id === serviceId);
+    if (!service?.databaseId) return {ok: false, reason: "inactive"};
+    const changes = {serviceUuid: service.databaseId, date: slot.date, time: slot.time, capacity: slot.capacity};
+    return changeAppointment(slot.id ? {op: "update", ...changes, id: slot.id, version: slot.version ?? ""}
+      : {op: "create", ...changes});
+  }
+
+  async function save() {
+    const slot = {...draft, serviceId, capacity: parseCapacity(draft.capacity)};
+    const result = persistentAppointments ? await savePersistent(slot) : saveSlot(slot);
     if (!result.ok) {
-      if (result.reason === "conflict") {
-        const {appointment, kind} = result.conflict;
+      const conflict = result.reason === "conflict" ? result.conflict
+        : result.reason === "duplicate" || result.reason === "overlap"
+          ? findAppointmentConflict({...slot, duration: services.find(item => item.id === serviceId)?.duration ?? 0}, appointments, slot.id)
+          : undefined;
+      if (persistentAppointments) router.refresh();
+      if (conflict) {
+        const {appointment, kind} = conflict;
         const values = {
           date: displayDate(appointment.date, locale), time: appointment.time,
           range: appointmentRange(appointment, locale), service: appointment.serviceName[language],
@@ -70,37 +108,48 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
           : catalog("capacityError", {max: maxCapacity});
         setFeedback({message, error: true, capacityError: true});
         capacityInput.current?.focus();
-      } else {
-        const keys = {invalid: "invalidSlot", past: "pastSlot", occupied: "occupiedSlot", notFound: "slotNotFound"} as const;
-        setFeedback({message: t(keys[result.reason], {timezone: draftTimezone}), error: true});
+      } else if (result.reason !== "conflict") {
+        const message = result.reason === "occupied" ? t("occupiedSlot") : result.reason === "notFound" ? t("slotNotFound") : writeError(result.reason);
+        setFeedback({message, error: true});
       }
       return;
     }
-    setFeedback({message: t(draft.id ? "slotUpdated" : "slotAdded")});
+    setFeedback({message: t(persistentAppointments ? "scheduleSaved" : draft.id ? "slotUpdated" : "slotAdded")});
     if (dateFilter && draft.date !== dateFilter) setDateFilter(draft.date);
     setDraft({...emptyDraft(), date: draft.date});
     setAskDelete(undefined);
   }
 
   function edit(appointment: Appointment) {
-    setDraft({id: appointment.slotId, date: appointment.date, time: appointment.time, serviceId: appointment.serviceId, capacity: String(appointment.capacity)});
+    setDraft({id: appointment.slotId, version: appointment.version, date: appointment.date, time: appointment.time, serviceId: appointment.serviceId, capacity: String(appointment.capacity)});
     setFeedback(undefined);
     setAskDelete(undefined);
     editor.current?.focus();
   }
 
   async function remove(appointment: Appointment) {
-    if (!await verifyStaff()) return;
-    const removed = removeSlot(appointment.slotId);
+    const result = persistentAppointments
+      ? await changeAppointment({op: "withdraw", id: appointment.slotId, version: appointment.version ?? ""})
+      : undefined;
+    if (result && !result.ok) {
+      setFeedback({message: writeError(result.reason), error: true});
+      setAskDelete(undefined);
+      router.refresh();
+      return;
+    }
+    const removed = result?.ok ?? removeSlot(appointment.slotId);
     setAskDelete(undefined);
     if (removed && draft.id === appointment.slotId) setDraft(emptyDraft());
-    setFeedback({message: t(removed ? "slotDeleted" : "occupiedSlot"), error: !removed});
+    setFeedback({message: t(removed ? persistentAppointments ? "scheduleWithdrawn" : "slotDeleted" : "occupiedSlot"), error: !removed});
     editor.current?.focus();
   }
 
   return (
-    <div className="space-y-5">
-      <form className="demo-panel" noValidate onSubmit={save}>
+    <fieldset className="min-w-0 space-y-5" disabled={busy} aria-busy={busy}>
+      <form className="demo-panel" noValidate onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        void runWrite(save);
+      }}>
         <h2 className="font-serif text-2xl" ref={editor} tabIndex={-1}>{draft.id ? t("editSlot") : t("addSlot")}</h2>
         {locked && <p className="mt-2 text-sm text-[#68584d]">{t("capacityOnly")}</p>}
         <div className="mt-4 grid min-w-0 items-end gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -185,7 +234,7 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
                 {(!appointment.occupiedPlaces || appointment.serviceType === "group") &&
                   <button className={`${buttonStyles("secondary")} gap-1.5`} onClick={() => edit(appointment)} type="button"><Pencil aria-hidden="true" size={15} />{t(appointment.occupiedPlaces ? "editCapacity" : "edit")}</button>}
                 {!appointment.occupiedPlaces &&
-                  <button aria-expanded={askDelete === appointment.slotId} className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#842f22] hover:bg-[#f8e6df]" onClick={() => setAskDelete(askDelete === appointment.slotId ? undefined : appointment.slotId)} type="button"><Trash2 aria-hidden="true" size={15} />{t("delete")}</button>}
+                  <button aria-expanded={askDelete?.slotId === appointment.slotId} className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-[#842f22] hover:bg-[#f8e6df]" onClick={() => setAskDelete(askDelete?.slotId === appointment.slotId ? undefined : appointment)} type="button"><Trash2 aria-hidden="true" size={15} />{t("delete")}</button>}
               </div>
               {appointment.serviceType === "group" && (
                 <details className="mt-3 rounded-xl border border-[#493426]/12 bg-[#fffcf7] px-3 text-sm sm:px-4">
@@ -205,11 +254,11 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
                   </ul>
                 </details>
               )}
-              {askDelete === appointment.slotId && appointment.status === "available" && (
+              {askDelete?.slotId === appointment.slotId && appointment.status === "available" && (
                 <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#f8e6df] px-3 py-2 text-sm">
-                  <p className="mr-auto">{t("deleteQuestion")}</p>
+                  <p className="mr-auto">{t(persistentAppointments ? "withdrawQuestion" : "deleteQuestion")}</p>
                   <button className={buttonStyles("secondary")} onClick={() => setAskDelete(undefined)} type="button">{t("keepSlot")}</button>
-                  <button className="min-h-12 rounded-full bg-[#842f22] px-4 font-semibold text-white" onClick={() => remove(appointment)} type="button">{t("confirmDelete")}</button>
+                  <button className="min-h-12 rounded-full bg-[#842f22] px-4 font-semibold text-white" onClick={() => runWrite(() => remove(askDelete))} type="button">{t("confirmDelete")}</button>
                 </div>
               )}
             </li>
@@ -217,6 +266,6 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
         </ul>
       </section>
       {actions.dialog}
-    </div>
+    </fieldset>
   );
 }

@@ -23,6 +23,7 @@ export type ServiceDraft = {
 export type DemoService = Required<ServiceDraft> & {
   id: string;
   version?: string;
+  databaseId?: string;
 };
 
 export const seedServices: DemoService[] = [

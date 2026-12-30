@@ -3,6 +3,8 @@ import {notFound} from "next/navigation";
 import {getTranslations, setRequestLocale} from "next-intl/server";
 
 import {ServiceScope} from "@/components/demo/demo-provider";
+import {appointmentsDataMode} from "@/lib/appointments/mode";
+import {getStaffSchedule} from "@/lib/appointments/schedule";
 import {getAdministrativeServices} from "@/lib/services/catalog";
 import {servicesDataMode} from "@/lib/services/mode";
 import {AdminDemoSection} from "@/components/admin/admin-demo-section";
@@ -28,6 +30,7 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
   await requireStaff(locale, section);
   const {date} = section === "availability" ? await searchParams : {};
   const initialDate = typeof date === "string" && validDateKey(date) ? date : undefined;
+  const persistentAppointments = appointmentsDataMode() === "supabase";
   const independent = ["meditations", "meditation-sales", "gallery", "settings"].includes(section);
   const catalog = servicesDataMode() === "demo" ? undefined
     : independent ? [] : await getAdministrativeServices().catch(() => null);
@@ -39,9 +42,17 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
       </ServiceScope>
     );
   }
+  const slots = persistentAppointments && !independent
+    ? await getStaffSchedule(catalog ?? []).catch(() => null) : undefined;
+  if (slots === null) {
+    const t = await getTranslations({locale, namespace: "BookingDemo"});
+    return <ServiceScope catalog={catalog} databaseSlots={[]}>
+      <AdminDemoShell><p className="demo-panel" role="alert">{t("scheduleUnavailable")}</p></AdminDemoShell>
+    </ServiceScope>;
+  }
   return (
-    <ServiceScope catalog={catalog}>
-      <AdminDemoShell><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>
+    <ServiceScope catalog={catalog} databaseSlots={slots}>
+      <AdminDemoShell persistentAppointments={persistentAppointments}><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>
     </ServiceScope>
   );
 }
