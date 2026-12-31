@@ -28,12 +28,14 @@ import {seedServices} from "@/lib/demo/services";
 
 export function AdminDemoSection({section, initialDate}: {section: DemoAdminSection; initialDate?: string}) {
   const t = useTranslations("AdminDemo");
+  const {persistentReservations} = useDemo();
+  const ledgerIntro = persistentReservations && ["dashboard", "payments", "bookings", "availability"].includes(section);
 
   return (
     <>
       <header className="mb-6 mt-7 sm:mb-8">
         <h1 className="text-balance font-serif text-4xl leading-tight tracking-tight sm:text-5xl">{t(section)}</h1>
-        <p className="mt-2 max-w-2xl leading-7 text-[#68584d]">{t(`${section}Intro`)}</p>
+        <p className="mt-2 max-w-2xl leading-7 text-[#68584d]">{t(ledgerIntro ? `ledgerIntro_${section}` : `${section}Intro`)}</p>
       </header>
       {section === "dashboard" && <Dashboard />}
       {section === "calendar" && <CalendarView />}
@@ -45,7 +47,7 @@ export function AdminDemoSection({section, initialDate}: {section: DemoAdminSect
       {section === "meditation-sales" && <DemoMeditationSales />}
       {section === "workshops" && <Workshops />}
       {section === "gallery" && <Gallery />}
-      {section === "settings" && <><Settings /><DemoPaymentSettings /></>}
+      {section === "settings" && <><Settings />{!persistentReservations && <DemoPaymentSettings />}</>}
     </>
   );
 }
@@ -179,7 +181,7 @@ function Reservations() {
 function ReservationList({reservations, active, quick = false}: {
   reservations: DemoReservation[]; active: boolean; quick?: boolean;
 }) {
-  const {records} = useDemo();
+  const {records, persistentReservations} = useDemo();
   const t = useTranslations("AdminDemo");
   const common = useTranslations("Common");
   const demo = useTranslations("Demo");
@@ -197,12 +199,12 @@ function ReservationList({reservations, active, quick = false}: {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold break-words">{reservation.serviceName[language]}</p>
-                <p className="mt-1 text-sm text-[#68584d]">{t("sampleVisitor", {id: reservation.reference})} · {displayDate(reservation.date, locale)} · {appointmentRange(reservation, locale)} · {demo("minutes", {count: reservation.duration})}</p>
+                <p className="mt-1 text-sm text-[#68584d]">{persistentReservations ? [reservation.contact?.name, reservation.reference].filter(Boolean).join(" · ") : t("sampleVisitor", {id: reservation.reference})} · {displayDate(reservation.date, locale)} · {appointmentRange(reservation, locale)} · {demo("minutes", {count: reservation.duration})}</p>
                 <p className="mt-1 text-sm font-semibold">{capacity(`${reservation.participantTerm}Count`, {count: reservation.participantCount})} · {reservation.totalPriceCents === 0 ? common("free") : euros(reservation.totalPriceCents, locale)}</p>
               </div>
               <ReservationStatusBadge status={reservation.status} />
             </div>
-            {active && <div className="mt-3"><ReservationButtons reservation={reservation} onAction={actions.request} quick={quick} /></div>}
+            {active && !(quick && persistentReservations) && <div className="mt-3"><ReservationButtons reservation={reservation} onAction={actions.request} quick={quick} /></div>}
             {!quick && !active && <details className="mt-3 text-sm">
               <summary className="cursor-pointer font-semibold text-[#68584d]">{t("viewReservationDetails")}</summary>
               <div className="mt-3"><ReservationDetails reservation={reservation} payment={records.find((item) => item.reference === reservation.reference)} /></div>

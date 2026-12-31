@@ -453,6 +453,13 @@
     "summary": "Povzetek termina"
   },
   "AdminDemo": {
+    "loadingStaff": "Nalaganje podatkov studia …",
+    "ledgerUnavailable": "Podatkov studia ni bilo mogoče naložiti. Osvežite stran in poskusite znova.",
+    "ledgerNotice": "Rezervacije in plačila so na voljo za pregled. Termine lahko urejate v urniku.",
+    "ledgerIntro_dashboard": "Preglejte urnik studia, rezervacije in storitve.",
+    "ledgerIntro_payments": "Preglejte plačila za termine, odprte zneske in vračila.",
+    "ledgerIntro_bookings": "Preglejte rezervacije, kontaktne podatke, plačila in zgodovino stanj.",
+    "ledgerIntro_availability": "Urejajte termine ter preverite število zasedenih in prostih mest.",
     "scheduleUnavailable": "Razporeda terminov ni bilo mogoče naložiti. Poskusite znova.",
     "scheduleStale": "Termin je bil spremenjen. Pred urejanjem ga ponovno odprite.",
     "inactiveSlotService": "Za ta termin izberite aktivno storitev.",
@@ -719,8 +726,15 @@
     "reordered": "Vrstni red prikaza je posodobljen."
   },
   "Payments": {
+    "refundState_requested": "Zahtevano vračilo",
+    "refundState_processing": "Vračilo v obdelavi",
+    "refundState_succeeded": "Vračilo izvedeno",
+    "refundState_failed": "Vračilo ni uspelo",
     "participantCount": "Število udeležencev",
     "method": "Način plačila",
+    "simulatedCard": "Simulirano kartično plačilo (QA)",
+    "simulatedNotice": "Plačilo je bilo simulirano. Denar ni bil prenesen.",
+    "simulatedTotals": "Skupni zneski vključujejo simulirana testna plačila in vračila. Pri teh transakcijah denar ni bil prenesen.",
     "card": "Plačilo s kartico",
     "appointment": "Plačilo ob obisku",
     "cardHint": "Celotno ceno storitve ({price}) plačate ob rezervaciji.",

@@ -28,7 +28,17 @@ export async function changeAppointment(command: Command): Promise<WriteResult> 
       start = appointmentStart(command);
       if (!z.uuid().safeParse(command.serviceUuid).success || !validDateKey(command.date) || !Number.isFinite(start))
         return {ok: false, reason: "invalid"};
-      if (start <= Date.now()) return {ok: false, reason: "past"};
+      const now = Date.now();
+      if (start <= now) {
+        if (command.op === "create") return {ok: false, reason: "past"};
+        // Only capacity may differ on the stored, still-running interval. The write RPC
+        // checks group type, occupancy, end time and expected version under the calendar lock.
+        const {data, error} = await client.rpc("read_staff_schedule", {p_from: new Date(now).toISOString(), p_until: "infinity"})
+          .select("id").eq("id", command.id).eq("service_id", command.serviceUuid)
+          .eq("starts_at", new Date(start).toISOString()).is("withdrawn_at", null).maybeSingle();
+        if (error) return {ok: false, reason: error.code === "42501" ? "forbidden" : "unavailable"};
+        if (!data) return {ok: false, reason: "past"};
+      }
       args = {p_service_id: command.serviceUuid, p_local_start: `${command.date}T${command.time}`, p_capacity: command.capacity};
       rpc = command.op === "create" ? "create_appointment" : "update_appointment";
     } else if (command.op === "withdraw") rpc = "withdraw_appointment";

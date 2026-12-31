@@ -30,13 +30,14 @@ export function ReservationButtons({reservation, onAction, quick = false}: {
   reservation: DemoReservation; onAction: RequestAction; quick?: boolean;
 }) {
   const t = useTranslations("AdminDemo");
+  const {persistentReservations} = useDemo();
   return (
     <div className="flex flex-wrap gap-2">
-      {reservation.status === "pending" && (
+      {!persistentReservations && reservation.status === "pending" && (
         <button className={`${buttonStyles()} gap-2`} onClick={() => onAction(reservation, "confirmed")} type="button"><Check aria-hidden="true" size={16} />{t("confirmReservation")}</button>
       )}
-      {!quick && reservation.status === "pending" && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "rejected")} type="button">{t("rejectReservation")}</button>}
-      {!quick && reservation.status === "confirmed" && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "cancelled")} type="button">{t("cancelReservation")}</button>}
+      {!persistentReservations && !quick && reservation.status === "pending" && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "rejected")} type="button">{t("rejectReservation")}</button>}
+      {!persistentReservations && !quick && reservation.status === "confirmed" && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "cancelled")} type="button">{t("cancelReservation")}</button>}
       {!quick && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "details")} type="button">{t("viewReservationDetails")}</button>}
     </div>
   );
@@ -49,7 +50,9 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
   const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const language = locale === "sl" ? "sl" : "en";
+  const visitor = useTranslations("BookingDemo");
   const details = [
+    ...(reservation.contact ? (["name", "email", "phone"] as const).map(field => ({label: visitor(field), value: reservation.contact?.[field] ?? "—"})) : []),
     {label: t("service"), value: reservation.serviceName[language]},
     {label: t("reservationReference"), value: reservation.reference},
     {label: t("date"), value: displayDate(reservation.date, locale)},
@@ -60,7 +63,9 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
     {label: t("originalPrice"), value: euros(reservation.totalPriceCents, locale)},
     {label: t("paymentStatus"), value: payment ? <PaymentStatusBadge status={payment.status} /> : t(reservation.totalPriceCents === 0 ? "noPaymentNeeded" : "noPaymentRecord")},
     ...(payment ? [
-      {label: t("paymentReference"), value: payment.reference},
+      {label: t("paymentReference"), value: payment.id ?? payment.reference},
+      {label: p("method"), value: payment.provider === "qa_simulator"
+        ? <>{p("simulatedCard")}<span className="block font-normal">{p("simulatedNotice")}</span></> : p(payment.method)},
       {label: p("received"), value: euros(payment.receivedCents, locale)},
       {label: p("refundedAmount"), value: euros(payment.refundedCents, locale)},
       {label: p("outstanding"), value: euros(outstandingCents(payment, reservation), locale)},

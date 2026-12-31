@@ -15,6 +15,7 @@ export type ReservationStatusHistoryEntry = {
 export type DemoReservation = ReservationSelection & {
   reference: string;
   serviceName: ServiceText;
+  contact?: {name: string | null; email: string | null; phone: string | null};
   participantTerm: ParticipantTerm;
   unitPriceCents: number;
   totalPriceCents: number;
@@ -23,6 +24,9 @@ export type DemoReservation = ReservationSelection & {
   status: ReservationStatus;
   history: ReservationStatusHistoryEntry[];
 };
+
+export type SlotReservation = Pick<DemoReservation,
+  "reference" | "slotId" | "date" | "time" | "duration" | "participantCount" | "participantTerm" | "status">;
 
 export function seedDemoReservations(today: string): DemoReservation[] {
   const [individual, children, growth, harmony, meditation] = initialServices;
@@ -71,7 +75,7 @@ export type Appointment = Omit<DemoSlot, "id"> & {
   serviceName: ServiceText;
   duration: number;
   status: AppointmentStatus;
-  activeReservations: DemoReservation[];
+  activeReservations: SlotReservation[];
   occupiedPlaces: number;
   confirmedPlaces: number;
   pendingPlaces: number;
@@ -158,19 +162,19 @@ export function overlaps(a: AppointmentTime, b: AppointmentTime) {
   return appointmentStart(a) < appointmentEnd(b) && appointmentEnd(a) > appointmentStart(b);
 }
 
-export function reservationBlocksSlot(reservation: DemoReservation) {
+export function reservationBlocksSlot(reservation: SlotReservation) {
   return reservation.status === "pending" || reservation.status === "confirmed";
 }
 
-export function isActiveReservation(reservation: DemoReservation, now: number) {
+export function isActiveReservation(reservation: SlotReservation, now: number) {
   return reservationBlocksSlot(reservation) && appointmentEnd(reservation) > now;
 }
 
-export function activeReservationsForSlot(reservations: DemoReservation[], slotId: string, now: number) {
+export function activeReservationsForSlot(reservations: SlotReservation[], slotId: string, now: number) {
   return reservations.filter((item) => item.slotId === slotId && isActiveReservation(item, now));
 }
 
-export function deriveAppointments(slots: DemoSlot[], reservations: DemoReservation[], services: DemoService[], now: number): Appointment[] {
+export function deriveAppointments(slots: DemoSlot[], reservations: SlotReservation[], services: DemoService[], now: number): Appointment[] {
   const appointments: Appointment[] = [];
   for (const {id: slotId, ...slot} of slots) {
     const service = services.find((item) => item.id === slot.serviceId);

@@ -1,0 +1,58 @@
+warning: in the working copy of 'lib/reservations/database.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/lib/reservations/database.ts b/lib/reservations/database.ts[m
+[1mindex 406edb3..8d2a7e8 100644[m
+[1m--- a/lib/reservations/database.ts[m
+[1m+++ b/lib/reservations/database.ts[m
+[36m@@ -1,9 +1,11 @@[m
+ import "server-only";[m
+ [m
+ import postgres from "postgres";[m
+[31m-import type {BookingQuote} from "@/lib/validation/booking";[m
+[31m-import {bookingConnections} from "./config";[m
+[31m-import {reportBookingFailure, type BookingStage} from "./diagnostics";[m
+[32m+[m[32mimport type { BookingQuote } from "@/lib/validation/booking";[m
+[32m+[m[32mimport { bookingConnections } from "./config";[m
+[32m+[m[32mimport { reportBookingFailure, type BookingStage } from "./diagnostics";[m
+[32m+[m[32mimport { readFileSync } from "node:fs";[m
+[32m+[m[32mimport { join } from "node:path";[m
+ [m
+ const pools = new Map<string, ReturnType<typeof postgres>>();[m
+ [m
+[36m@@ -13,12 +15,15 @@[m [mexport async function createGuestBooking(key: string, quote: BookingQuote) {[m
+     const connections = bookingConnections();[m
+     const card = quote.method === "card";[m
+     const url = card ? connections.card : connections.guest;[m
+[31m-    if (!url) return {error: "changed"} as const;[m
+[32m+[m[32m    if (!url) return { error: "changed" } as const;[m
+     stage = "pool";[m
+     let sql = pools.get(url);[m
+     if (!sql) {[m
+[31m-      sql = postgres(url, {max: 1, max_pipeline: 1, prepare: false, fetch_types: false, debug: false,[m
+[31m-        ssl: {rejectUnauthorized: true}, connect_timeout: 8, idle_timeout: 20, max_lifetime: 300, onnotice: false});[m
+[32m+[m[32m      sql = postgres(url, {[m
+[32m+[m[32m        max: 1, max_pipeline: 1, prepare: false, fetch_types: false, debug: false,[m
+[32m+[m[32m        ssl: { rejectUnauthorized: true, ca: readFileSync(join(process.cwd(), "certificates", "prod-ca-2021.crt"), "utf8") },[m
+[32m+[m[32m        connect_timeout: 8, idle_timeout: 20, max_lifetime: 300, onnotice: false[m
+[32m+[m[32m      });[m
+       pools.set(url, sql);[m
+     }[m
+     stage = "parameters";[m
+[36m@@ -30,12 +35,14 @@[m [mexport async function createGuestBooking(key: string, quote: BookingQuote) {[m
+       : await sql`select annaguara_booking.create_guest_reservation(${key}::uuid, ${payload}::jsonb) as reference`;[m
+     stage = "receipt";[m
+     if (typeof row?.reference !== "string" || !/^AG-[a-f0-9-]{36}$/.test(row.reference)) throw new Error();[m
+[31m-    return {reference: row.reference, status: card ? "confirmed" : "pending",[m
+[31m-      paymentStatus: card ? "paid" : quote.method ? "unpaid" : "none"} as const;[m
+[32m+[m[32m    return {[m
+[32m+[m[32m      reference: row.reference, status: card ? "confirmed" : "pending",[m
+[32m+[m[32m      paymentStatus: card ? "paid" : quote.method ? "unpaid" : "none"[m
+[32m+[m[32m    } as const;[m
+   } catch (error) {[m
+     const code = error instanceof postgres.PostgresError ? error.code : "";[m
+[31m-    if (code === "P0002" || code === "23514" || code === "40001") return {error: "changed"} as const;[m
+[31m-    if (code === "23505") return {error: "invalid"} as const;[m
+[32m+[m[32m    if (code === "P0002" || code === "23514" || code === "40001") return { error: "changed" } as const;[m
+[32m+[m[32m    if (code === "23505") return { error: "invalid" } as const;[m
+     return reportBookingFailure(stage, error);[m
+   }[m
+ }[m

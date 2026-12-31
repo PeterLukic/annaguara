@@ -4,6 +4,8 @@ import {getTranslations, setRequestLocale} from "next-intl/server";
 
 import {ServiceScope} from "@/components/demo/demo-provider";
 import {appointmentsDataMode} from "@/lib/appointments/mode";
+import {reservationsDataMode} from "@/lib/reservations/config";
+import {getStaffLedger} from "@/lib/reservations/staff-ledger";
 import {getStaffSchedule} from "@/lib/appointments/schedule";
 import {getAdministrativeServices} from "@/lib/services/catalog";
 import {servicesDataMode} from "@/lib/services/mode";
@@ -31,6 +33,7 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
   const {date} = section === "availability" ? await searchParams : {};
   const initialDate = typeof date === "string" && validDateKey(date) ? date : undefined;
   const persistentAppointments = appointmentsDataMode() === "supabase";
+  const persistentReservations = reservationsDataMode() === "supabase";
   const independent = ["meditations", "meditation-sales", "gallery", "settings"].includes(section);
   const catalog = servicesDataMode() === "demo" ? undefined
     : independent ? [] : await getAdministrativeServices().catch(() => null);
@@ -38,21 +41,36 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
     const t = await getTranslations({locale, namespace: "Services"});
     return (
       <ServiceScope catalog={[]} unavailable>
-        <AdminDemoShell><p className="demo-panel" role="alert">{t("unavailable")}</p></AdminDemoShell>
+        <AdminDemoShell persistentReservations={persistentReservations}><p className="demo-panel" role="alert">{t("unavailable")}</p></AdminDemoShell>
       </ServiceScope>
     );
   }
-  const slots = persistentAppointments && !independent
-    ? await getStaffSchedule(catalog ?? []).catch(() => null) : undefined;
+  const needsSlots = !independent && !(persistentReservations && (section === "bookings" || section === "payments"));
+  const schedule = persistentAppointments && needsSlots ? getStaffSchedule(catalog ?? []).catch(() => null) : undefined;
+  async function loadLedger() {
+    if (!persistentReservations) return undefined;
+    if (independent) return {reservations: [], records: []};
+    if (section === "availability") {
+      const slots = await schedule;
+      if (!slots) return {slotReservations: [], reservations: [], records: []};
+      return getStaffLedger({slotIds: slots.map(slot => slot.id)}, catalog ?? []);
+    }
+    return getStaffLedger(section === "bookings" || section === "payments" ? section : "schedule", catalog ?? []);
+  }
+  const [slots, staffLedger] = await Promise.all([schedule, loadLedger().catch(() => null)]);
+  if (staffLedger === null) {
+    const t = await getTranslations({locale, namespace: "AdminDemo"});
+    return <AdminDemoShell persistentReservations><p className="demo-panel" role="alert">{t("ledgerUnavailable")}</p></AdminDemoShell>;
+  }
   if (slots === null) {
     const t = await getTranslations({locale, namespace: "BookingDemo"});
     return <ServiceScope catalog={catalog} databaseSlots={[]}>
-      <AdminDemoShell><p className="demo-panel" role="alert">{t("scheduleUnavailable")}</p></AdminDemoShell>
+      <AdminDemoShell persistentReservations={persistentReservations}><p className="demo-panel" role="alert">{t("scheduleUnavailable")}</p></AdminDemoShell>
     </ServiceScope>;
   }
   return (
-    <ServiceScope catalog={catalog} databaseSlots={slots}>
-      <AdminDemoShell persistentAppointments={persistentAppointments}><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>
+    <ServiceScope catalog={catalog} databaseSlots={slots ?? (persistentReservations ? [] : undefined)} staffLedger={staffLedger}>
+      <AdminDemoShell persistentAppointments={persistentAppointments} persistentReservations={persistentReservations}><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>
     </ServiceScope>
   );
 }

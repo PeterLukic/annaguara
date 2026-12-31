@@ -6,7 +6,7 @@ import {bookingPrice, validCapacity, validParticipantCount} from "@/lib/demo/cap
 import {
   activeReservationsForSlot, appointmentStart, deriveAppointments, findAppointmentConflict, initialAdminSlots,
   isActiveReservation, seedDemoReservations, serviceDurationConflict, todayInLjubljana,
-  type Appointment, type AppointmentConflict, type DemoReservation, type DemoSlot, type ReservationSelection, type ReservationStatus,
+  type Appointment, type AppointmentConflict, type DemoReservation, type DemoSlot, type SlotReservation, type ReservationSelection, type ReservationStatus,
 } from "@/lib/demo/data";
 import {meditationCheckoutSchema, type MeditationSale} from "@/lib/demo/meditation-sales";
 import {meditationTextFields, validateMeditationDraft} from "@/lib/demo/meditation-validation";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/demo/payments";
 import {defaultServiceImage, serviceTextFields, validateServiceDraft} from "@/lib/demo/service-validation";
 import {initialServices, placeService, type DemoService, type ServiceDraft} from "@/lib/demo/services";
+import type {StaffLedger} from "@/lib/reservations/staff-ledger";
 import type {Meditation, MeditationDraft} from "@/lib/meditations";
 
 export type ReservationActionResult =
@@ -36,6 +37,7 @@ const DemoContext = createContext<{
   services: DemoService[];
   persistentServices: boolean;
   persistentAppointments: boolean;
+  persistentReservations: boolean;
   catalogUnavailable: boolean;
   saveService: (service: ServiceDraft, id?: string) => boolean;
   checkServiceDuration: (id: string, duration: number) => AppointmentConflict | undefined;
@@ -49,6 +51,7 @@ const DemoContext = createContext<{
   purchaseMeditation: (id: string, priceCents: number, email: string, accepted: boolean) => boolean;
   refundMeditation: (reference: string) => boolean;
   appointments: Appointment[];
+  slotReservations: SlotReservation[];
   saveSlot: (slot: DemoSlot) => SlotSaveResult;
   removeSlot: (id: string) => boolean;
   settings: PaymentSettings;
@@ -109,20 +112,24 @@ export function DemoProvider({children, today}: {children: ReactNode; today: str
 }
 
 // Both route groups share the same in-tab booking ledger, with a catalog scoped to the viewer.
-export function ServiceScope({children, catalog: scopedCatalog, databaseSlots, unavailable = false}: {
-  children: ReactNode; catalog?: DemoService[]; databaseSlots?: DemoSlot[]; unavailable?: boolean;
+export function ServiceScope({children, catalog: scopedCatalog, databaseSlots, staffLedger, unavailable = false}: {
+  children: ReactNode; catalog?: DemoService[]; databaseSlots?: DemoSlot[]; staffLedger?: StaffLedger; unavailable?: boolean;
 }) {
   const outer = useContext(DemoContext);
   const catalog = scopedCatalog ?? (outer?.persistentServices ? outer.services : undefined);
   const store = useContext(SharedDemo);
   if (!store) throw new Error("Missing demo store");
-  const {today, now, setServices, servicesRef, meditations, setMeditations, meditationSales, setMeditationSales,
+  const {today, now: clock, setServices, servicesRef, meditations, setMeditations, meditationSales, setMeditationSales,
     unlockedMeditationIds, slotSequenceRef, serviceSequenceRef, meditationSequenceRef, meditationSaleSequenceRef, settings, setSettings,
     bookings, setBookings, bookingsRef, nextIdRef} = store;
+  // The shared demo clock hydrates from midnight. Staff history starts at the actual read time.
+  const now = Math.max(clock, staffLedger?.asOf ?? 0);
   const services = catalog ?? store.services;
   const currentServices = () => catalog ?? servicesRef.current;
-  const {slots, reservations, records} = bookings;
-  const appointments = deriveAppointments(databaseSlots ?? slots, databaseSlots ? [] : reservations, services, now);
+  const {slots} = bookings;
+  const {reservations, records} = staffLedger ?? bookings;
+  const occupancy = staffLedger?.slotReservations ?? staffLedger?.reservations ?? (databaseSlots ? [] : reservations);
+  const appointments = deriveAppointments(databaseSlots ?? slots, occupancy, services, now);
 
   function commitBookings(next: typeof bookings) {
     bookingsRef.current = next;
@@ -274,6 +281,7 @@ export function ServiceScope({children, catalog: scopedCatalog, databaseSlots, u
   }
 
   function addReservation(selection: ReservationSelection, method: PaymentMethod | null) {
+    if (staffLedger) return null;
     const current = bookingsRef.current;
     const time = Date.now();
     const service = currentServices().find((item) => item.id === selection.serviceId && item.active);
@@ -309,6 +317,7 @@ export function ServiceScope({children, catalog: scopedCatalog, databaseSlots, u
   function updateReservationStatus(
     reference: string, status: ReservationStatus, disposition: SlotDisposition = "release", confirmedRefundCents = 0,
   ): ReservationActionResult {
+    if (staffLedger) return {ok: false, reason: "invalidTransition"};
     const current = bookingsRef.current;
     const reservation = current.reservations.find((item) => item.reference === reference);
     if (!reservation) return {ok: false, reason: "notFound"};
@@ -362,6 +371,7 @@ export function ServiceScope({children, catalog: scopedCatalog, databaseSlots, u
   }
 
   function confirmPaymentAction(reference: string, action: PaymentAction, confirmedAmountCents: number) {
+    if (staffLedger) return false;
     const current = bookingsRef.current;
     const payment = current.records.find((item) => item.reference === reference);
     if (!payment) return false;
@@ -377,7 +387,7 @@ export function ServiceScope({children, catalog: scopedCatalog, databaseSlots, u
 
   return (
     <DemoContext.Provider value={{
-      today, now, services, persistentServices: !!catalog, persistentAppointments: databaseSlots !== undefined, catalogUnavailable: unavailable || !!outer?.catalogUnavailable, saveService, checkServiceDuration, removeService, serviceInUse, appointments, saveSlot, removeSlot,
+      today, now, services, persistentServices: !!catalog, persistentAppointments: databaseSlots !== undefined, persistentReservations: !!staffLedger, catalogUnavailable: unavailable || !!outer?.catalogUnavailable, saveService, checkServiceDuration, removeService, serviceInUse, appointments, slotReservations: staffLedger?.slotReservations ?? reservations, saveSlot, removeSlot,
       meditations, saveMeditation, removeMeditation,
       meditationSales, unlockedMeditationIds, purchaseMeditation, refundMeditation,
       settings, setSettings, reservations, records, addReservation, updateReservationStatus, confirmPaymentAction,

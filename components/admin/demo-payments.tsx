@@ -18,7 +18,7 @@ import {
 } from "@/lib/demo/payments";
 
 export function DemoPayments() {
-  const { records, reservations } = useDemo();
+  const { records, reservations, persistentReservations } = useDemo();
   const recordsHeading = useRef<HTMLHeadingElement>(null);
   const t = useTranslations("Payments");
   const locale = useLocale();
@@ -50,7 +50,7 @@ export function DemoPayments() {
       payment.serviceName[locale === "sl" ? "sl" : "en"],
       displayDate(payment.date, locale),
       euros(payment.priceCents, locale),
-      t(payment.method),
+      t(payment.provider === "qa_simulator" ? "simulatedCard" : payment.method),
       <PaymentStatusBadge key="status" status={payment.status} />,
       <button aria-label={t("detailsFor", { reference: payment.reference })} className="min-h-11 rounded-lg px-2 text-sm font-semibold underline decoration-[#c9a96e] underline-offset-4 hover:bg-[#f3e5d2]" key="actions" onClick={() => setSelected(payment.reference)} type="button">{t("details")}</button>,
     ];
@@ -59,6 +59,8 @@ export function DemoPayments() {
   return (
     <div className="space-y-5">
       <section aria-label={t("metricsTitle")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {records.some(payment => payment.provider === "qa_simulator") &&
+          <p className="text-sm text-[#68584d] sm:col-span-2 xl:col-span-3">{t("simulatedTotals")}</p>}
         {metrics.map(({ label, value, icon: Icon }) => (
           <div className="demo-panel flex items-start gap-3" key={label}>
             <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#f3e5d2]"><Icon aria-hidden="true" size={18} /></span>
@@ -73,7 +75,7 @@ export function DemoPayments() {
       <section className="demo-panel">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-serif text-2xl" ref={recordsHeading} tabIndex={-1}>{t("recordsTitle")}</h2>
-          <Link className={buttonStyles("secondary")} href="/admin/settings#payment-settings">{t("settingsTitle")}</Link>
+          {!persistentReservations && <Link className={buttonStyles("secondary")} href="/admin/settings#payment-settings">{t("settingsTitle")}</Link>}
         </div>
         <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="block min-w-0">
@@ -156,13 +158,13 @@ function PaymentDetails({ payment, reservation, onClose }: {
   const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const verifyStaff = useAdminGuard();
-  const { now, confirmPaymentAction } = useDemo();
+  const { now, confirmPaymentAction, persistentReservations } = useDemo();
   const cancellation = useReservationActions();
   const dialog = useRef<HTMLDialogElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const [confirmation, setConfirmation] = useState<{ action: PaymentAction; amount: number }>();
   const [failed, setFailed] = useState(false);
-  const action = availablePaymentAction(payment, reservation);
+  const action = persistentReservations ? null : availablePaymentAction(payment, reservation);
   const active = reservation && isActiveReservation(reservation, now);
   const canCancel = active && reservation.status === "confirmed";
   const total = reservation?.totalPriceCents ?? payment.priceCents;
@@ -220,7 +222,7 @@ function PaymentDetails({ payment, reservation, onClose }: {
             </div>
             <div><span className="sr-only">{t("status")} </span><PaymentStatusBadge status={payment.status} /></div>
           </div>
-          <p className={`mt-2 text-sm leading-6 ${payment.status === "paid" ? "font-semibold text-[#395136]" : "text-[#68584d]"}`} role="status">{t(statusMessages[payment.status])}</p>
+          <p className={`mt-2 text-sm leading-6 ${payment.status === "paid" ? "font-semibold text-[#395136]" : "text-[#68584d]"}`} role="status">{t(payment.provider === "qa_simulator" ? "simulatedNotice" : statusMessages[payment.status])}</p>
           {awaitingApproval && <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline decoration-[#c9a96e] underline-offset-4" href="/admin/bookings">{t("openReservations")}</Link>}
           <dl className="mt-3 grid gap-2 border-t border-[#493426]/12 pt-3 text-sm sm:grid-cols-3">
             {balances.map(({ label, cents }) => (
@@ -234,7 +236,7 @@ function PaymentDetails({ payment, reservation, onClose }: {
 
         <dl className="my-5 grid gap-x-5 gap-y-3 break-words text-sm sm:grid-cols-2">
           <div><dt className="text-[#68584d]">{t("customer")}</dt><dd className="font-semibold">{payment.customer ?? t("visitor", { reference: payment.reference })}</dd></div>
-          <div><dt className="text-[#68584d]">{t("method")}</dt><dd className="font-semibold">{t(payment.method)}</dd></div>
+          <div><dt className="text-[#68584d]">{t("method")}</dt><dd className="font-semibold">{t(payment.provider === "qa_simulator" ? "simulatedCard" : payment.method)}</dd></div>
           <div><dt className="text-[#68584d]">{t("service")}</dt><dd className="font-semibold">{appointment.serviceName[locale === "sl" ? "sl" : "en"]}</dd></div>
           <div><dt className="text-[#68584d]">{t("appointmentDate")}</dt><dd className="font-semibold">{displayDate(appointment.date, locale)} · {time}</dd></div>
           <div><dt className="text-[#68584d]">{t("participantCount")}</dt><dd className="font-semibold">{count}</dd></div>
@@ -284,7 +286,10 @@ function PaymentDetails({ payment, reservation, onClose }: {
             </div>}
           </div>
         )}
-        <p className="mt-4 text-xs leading-5 text-[#68584d]">{t("detailsNotice")}</p>
+        {payment.refunds?.map((refund, index) => <p className="mt-3 text-sm" key={index}>
+          {t(`refundState_${refund.state}`)} · {euros(refund.cents, locale)} · {businessTimestamp(refund.requestedAt, locale)}
+        </p>)}
+        {!persistentReservations && <p className="mt-4 text-xs leading-5 text-[#68584d]">{t("detailsNotice")}</p>}
       </dialog>
       {confirmation && <PaymentConfirmation
         action={confirmation.action}

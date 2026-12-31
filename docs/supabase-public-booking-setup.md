@@ -1,6 +1,6 @@
 # Phase E2 · Public booking in QA
 
-E1 is already installed in **annaguara-qa**, with four verified fictional reservations. E2 uses the existing E1 commands. The public booking mode defaults to `demo`. Staff reservation and payment screens still use demo records. Use the queries below to verify QA intake.
+E1 is already installed in **annaguara-qa**, with four verified fictional reservations. E2 uses the existing E1 commands. The public booking mode defaults to `demo`. E3.1 connects staff reservation and payment screens to the same ledger in persistent mode. The read-only queries below remain available to verify QA intake independently.
 
 ## 1. Provision the QA logins
 
@@ -79,7 +79,7 @@ from public.reservations r left join public.payments p on p.reservation_id = r.i
 where r.reference = '<AG-REFERENCE>';
 ```
 
-The confirmation shows the initial state created by the command. Later staff changes belong to E3. Successful intake refreshes the database availability projection. Stored slot capacity stays at its configured maximum.
+The confirmation shows the initial state created by the command. E3.1 displays stored statuses to staff. Staff transitions remain pending. Successful intake refreshes the database availability projection. Stored slot capacity stays at its configured maximum.
 
 ## Diagnose a failed QA confirmation
 

@@ -453,6 +453,13 @@
     "summary": "Appointment summary"
   },
   "AdminDemo": {
+    "loadingStaff": "Loading studio records…",
+    "ledgerUnavailable": "Studio records could not be loaded. Refresh to try again.",
+    "ledgerNotice": "Reservations and payments are read-only. Appointments can be managed in the schedule.",
+    "ledgerIntro_dashboard": "View the studio schedule, reservations and services.",
+    "ledgerIntro_payments": "View appointment payments, balances and refunds.",
+    "ledgerIntro_bookings": "Review reservations, visitor details, payments and status history.",
+    "ledgerIntro_availability": "Manage appointments and review occupied and remaining places.",
     "scheduleUnavailable": "The appointment schedule could not be loaded. Please try again.",
     "scheduleStale": "This appointment has changed. Reopen it before making another edit.",
     "inactiveSlotService": "Choose an active service for this appointment.",
@@ -719,8 +726,15 @@
     "reordered": "Display order updated."
   },
   "Payments": {
+    "refundState_requested": "Refund requested",
+    "refundState_processing": "Refund processing",
+    "refundState_succeeded": "Refund completed",
+    "refundState_failed": "Refund failed",
     "participantCount": "Number of participants",
     "method": "Payment method",
+    "simulatedCard": "Simulated card payment (QA)",
+    "simulatedNotice": "This payment was simulated. No money was transferred.",
+    "simulatedTotals": "These totals include simulated QA payments and refunds. No money was transferred for those entries.",
     "card": "Pay by card",
     "appointment": "Pay at appointment",
     "cardHint": "Pay the full service price ({price}) when booking.",

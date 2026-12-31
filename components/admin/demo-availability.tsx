@@ -11,6 +11,7 @@ import {AppointmentSummary} from "@/components/admin/appointment-display";
 import {ReservationButtons, ReservationStatusBadge, useReservationActions} from "@/components/admin/reservation-actions";
 import {useDemo} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
+import {Link} from "@/i18n/navigation";
 import {SelectField} from "@/components/ui/select-field";
 import {maxCapacity, parseCapacity} from "@/lib/demo/capacity";
 import {addDays, appointmentRange, appointmentStart, appointmentStatuses, findAppointmentConflict, businessTimezoneAbbreviation, displayDate, type Appointment, type AppointmentStatus, type DemoSlot} from "@/lib/demo/data";
@@ -20,12 +21,13 @@ type SlotDraft = Omit<DemoSlot, "capacity"> & {capacity: string};
 
 export function DemoAvailability({initialDate}: {initialDate?: string}) {
   const verifyStaff = useAdminGuard();
-  const {today, services, appointments, reservations, saveSlot, removeSlot, persistentAppointments} = useDemo();
+  const {today, services, appointments, reservations, slotReservations, saveSlot, removeSlot, persistentAppointments, persistentReservations} = useDemo();
   const router = useRouter();
   const writing = useRef(false);
   const [busy, setBusy] = useState(false);
   const t = useTranslations("AdminDemo");
   const demo = useTranslations("Demo");
+  const payments = useTranslations("Payments");
   const catalog = useTranslations("ServiceManagement");
   const capacity = useTranslations("Capacity");
   const locale = useLocale();
@@ -50,6 +52,11 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
   const actions = useReservationActions();
   const dated = appointments.filter((item) => !dateFilter || item.date === dateFilter);
   const visible = dated.filter((item) => filter === "all" || item.status === filter);
+
+  function demoButtons(reference: string) {
+    const reservation = reservations.find(item => item.reference === reference);
+    return reservation && <ReservationButtons reservation={reservation} onAction={actions.request} />;
+  }
 
   function writeError(reason: WriteFailure) {
     const keys = {invalid: "invalidSlot", past: "pastSlot", invalidCapacity: "capacityError", stale: "scheduleStale",
@@ -222,6 +229,7 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
             </button>
           ))}
         </div>
+        {persistentReservations && <Link className={buttonStyles("secondary")} href="/admin/bookings">{payments("openReservations")}</Link>}
         {actions.feedback}
         {!visible.length && <p className="text-sm text-[#68584d]" role="status">{t("noAppointments")}</p>}
         <ul className="divide-y divide-[#493426]/12">
@@ -230,7 +238,7 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
               <AppointmentSummary appointment={appointment} />
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {appointment.serviceType === "individual" && appointment.activeReservations[0] &&
-                  <ReservationButtons reservation={appointment.activeReservations[0]} onAction={actions.request} />}
+                  (persistentReservations ? <strong>{appointment.activeReservations[0].reference}</strong> : demoButtons(appointment.activeReservations[0].reference))}
                 {(!appointment.occupiedPlaces || appointment.serviceType === "group") &&
                   <button className={`${buttonStyles("secondary")} gap-1.5`} onClick={() => edit(appointment)} type="button"><Pencil aria-hidden="true" size={15} />{t(appointment.occupiedPlaces ? "editCapacity" : "edit")}</button>}
                 {!appointment.occupiedPlaces &&
@@ -239,16 +247,16 @@ export function DemoAvailability({initialDate}: {initialDate?: string}) {
               {appointment.serviceType === "group" && (
                 <details className="mt-3 rounded-xl border border-[#493426]/12 bg-[#fffcf7] px-3 text-sm sm:px-4">
                   <summary className="cursor-pointer py-3 font-semibold">{t("slotReservations")}</summary>
-                  {!reservations.some((item) => item.slotId === appointment.slotId) && <p className="pb-3">{t("noSlotReservations")}</p>}
+                  {!slotReservations.some((item) => item.slotId === appointment.slotId) && <p className="pb-3">{t("noSlotReservations")}</p>}
                   <ul className="divide-y divide-[#493426]/12">
-                    {reservations.filter((item) => item.slotId === appointment.slotId).map((reservation) => (
+                    {slotReservations.filter((item) => item.slotId === appointment.slotId).map((reservation) => (
                       <li className="space-y-2 py-3" key={reservation.reference}>
                         <div className="flex flex-wrap items-center gap-2">
-                          <strong>{t("sampleVisitor", {id: reservation.reference})}</strong>
+                          <strong>{persistentReservations ? reservation.reference : t("sampleVisitor", {id: reservation.reference})}</strong>
                           <span>{capacity(`${reservation.participantTerm}Count`, {count: reservation.participantCount})}</span>
                           <ReservationStatusBadge status={reservation.status} />
                         </div>
-                        <ReservationButtons reservation={reservation} onAction={actions.request} />
+                        {!persistentReservations && demoButtons(reservation.reference)}
                       </li>
                     ))}
                   </ul>

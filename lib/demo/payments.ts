@@ -2,6 +2,7 @@ import {addDays, sampleTimesFor, seedDemoReservations, type DemoReservation} fro
 import {seedServices, type ServiceText} from "@/lib/demo/services";
 
 export const paymentMethods = ["card", "appointment"] as const;
+export const paymentProviders = ["on_site", "qa_simulator"] as const;
 export const paymentStatuses = ["pending", "paid", "unpaid", "refunded", "cancelled"] as const;
 export const firstDemoPaymentId = 1001;
 export type PaymentMethod = (typeof paymentMethods)[number];
@@ -19,6 +20,7 @@ export const initialPaymentSettings = {
 export type PaymentSettings = typeof initialPaymentSettings;
 
 export type DemoPayment = {
+  id?: string;
   reference: string;
   customer: string | null;
   serviceId: string;
@@ -28,9 +30,11 @@ export type DemoPayment = {
   time: string;
   priceCents: number;
   method: PaymentMethod;
+  provider?: (typeof paymentProviders)[number];
   status: PaymentStatus;
   receivedCents: number;
   refundedCents: number;
+  refunds?: {state: "requested" | "processing" | "succeeded" | "failed"; cents: number; requestedAt: string}[];
   history: PaymentStatusHistoryEntry[];
 };
 
