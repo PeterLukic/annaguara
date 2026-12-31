@@ -204,7 +204,7 @@ function ReservationList({reservations, active, quick = false}: {
               </div>
               <ReservationStatusBadge status={reservation.status} />
             </div>
-            {active && !(quick && persistentReservations) && <div className="mt-3"><ReservationButtons reservation={reservation} onAction={actions.request} quick={quick} /></div>}
+            {active && (!quick || reservation.status === "pending") && <div className="mt-3"><ReservationButtons reservation={reservation} onAction={actions.request} quick={quick} busy={actions.busy} /></div>}
             {!quick && !active && <details className="mt-3 text-sm">
               <summary className="cursor-pointer font-semibold text-[#68584d]">{t("viewReservationDetails")}</summary>
               <div className="mt-3"><ReservationDetails reservation={reservation} payment={records.find((item) => item.reference === reservation.reference)} /></div>

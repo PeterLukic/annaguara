@@ -8,11 +8,15 @@ export type ReservationSelection = Pick<DemoSlot, "serviceId" | "date" | "time">
 };
 export const reservationStatuses = ["pending", "confirmed", "rejected", "cancelled"] as const;
 export type ReservationStatus = (typeof reservationStatuses)[number];
+export const closureOutcomes = ["retained", "released", "removed", "unavailable"] as const;
+export type ClosureOutcome = (typeof closureOutcomes)[number];
 export type ReservationStatusHistoryEntry = {
   status: ReservationStatus;
   changedAt: string;
+  disposition?: ClosureOutcome | null;
 };
 export type DemoReservation = ReservationSelection & {
+  id?: string;
   reference: string;
   serviceName: ServiceText;
   contact?: {name: string | null; email: string | null; phone: string | null};

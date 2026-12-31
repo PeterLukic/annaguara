@@ -5,10 +5,12 @@ import {Check, X} from "lucide-react";
 import {useLocale, useTranslations} from "next-intl";
 import {useEffect, useId, useRef, useState} from "react";
 
+import {useRouter} from "@/i18n/navigation";
+import {transitionReservation} from "@/lib/reservations/staff-actions";
 import {PaymentStatusBadge} from "@/components/admin/payment-status-badge";
 import {useDemo, type SlotDisposition} from "@/components/demo/demo-provider";
 import {buttonStyles} from "@/components/ui/button-styles";
-import {appointmentRange, businessTimestamp, displayDate, type DemoReservation, type ReservationStatus} from "@/lib/demo/data";
+import {appointmentRange, businessTimestamp, displayDate, isActiveReservation, type DemoReservation, type ReservationStatus} from "@/lib/demo/data";
 import {euros, outstandingCents, type DemoPayment} from "@/lib/demo/payments";
 
 const colors: Record<ReservationStatus, string> = {
@@ -26,18 +28,17 @@ export function ReservationStatusBadge({status}: {status: ReservationStatus}) {
 type Action = "confirmed" | "rejected" | "cancelled" | "details";
 type RequestAction = (reservation: DemoReservation, action: Action) => void;
 
-export function ReservationButtons({reservation, onAction, quick = false}: {
-  reservation: DemoReservation; onAction: RequestAction; quick?: boolean;
+export function ReservationButtons({reservation, onAction, quick = false, busy = false}: {
+  reservation: DemoReservation; onAction: RequestAction; quick?: boolean; busy?: boolean;
 }) {
   const t = useTranslations("AdminDemo");
-  const {persistentReservations} = useDemo();
   return (
     <div className="flex flex-wrap gap-2">
-      {!persistentReservations && reservation.status === "pending" && (
-        <button className={`${buttonStyles()} gap-2`} onClick={() => onAction(reservation, "confirmed")} type="button"><Check aria-hidden="true" size={16} />{t("confirmReservation")}</button>
+      {reservation.status === "pending" && (
+        <button disabled={busy} className={`${buttonStyles()} gap-2`} onClick={() => onAction(reservation, "confirmed")} type="button"><Check aria-hidden="true" size={16} />{t("confirmReservation")}</button>
       )}
-      {!persistentReservations && !quick && reservation.status === "pending" && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "rejected")} type="button">{t("rejectReservation")}</button>}
-      {!persistentReservations && !quick && reservation.status === "confirmed" && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "cancelled")} type="button">{t("cancelReservation")}</button>}
+      {!quick && reservation.status === "pending" && <button disabled={busy} className={buttonStyles("secondary")} onClick={() => onAction(reservation, "rejected")} type="button">{t("rejectReservation")}</button>}
+      {!quick && reservation.status === "confirmed" && <button disabled={busy} className={buttonStyles("secondary")} onClick={() => onAction(reservation, "cancelled")} type="button">{t("cancelReservation")}</button>}
       {!quick && <button className={buttonStyles("secondary")} onClick={() => onAction(reservation, "details")} type="button">{t("viewReservationDetails")}</button>}
     </div>
   );
@@ -77,7 +78,9 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
       {showHistory && <div className="sm:col-span-2">
         <dt className="mb-2 text-[#68584d]">{t("statusHistory")}</dt>
         <dd><ol className="space-y-2 border-l-2 border-[#c9a96e]/45 pl-3">
-          {reservation.history.map((entry, index) => <li key={index}><ReservationStatusBadge status={entry.status} /> <span className="text-[#68584d]">{businessTimestamp(entry.changedAt, locale)}</span></li>)}
+          {reservation.history.map((entry, index) => <li key={index}><ReservationStatusBadge status={entry.status} /> <span className="text-[#68584d]">{businessTimestamp(entry.changedAt, locale)}</span>
+            {entry.disposition && <p>{t(`disposition_${entry.disposition}`)}</p>}
+          </li>)}
         </ol></dd>
       </div>}
       {showHistory && payment && <div className="sm:col-span-2">
@@ -92,34 +95,60 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
 
 export function useReservationActions() {
   const verifyStaff = useAdminGuard();
-  const {updateReservationStatus, records, reservations} = useDemo();
+  const {updateReservationStatus, records, reservations, persistentReservations} = useDemo();
+  const router = useRouter();
   const t = useTranslations("AdminDemo");
   const [dialog, setDialog] = useState<{reference: string; action: Exclude<Action, "confirmed">}>();
   const [feedback, setFeedback] = useState<{message: string; error?: boolean}>();
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
 
-  async function apply(reference: string, status: ReservationStatus, disposition?: SlotDisposition, confirmedRefundCents?: number) {
-    if (!await verifyStaff()) return;
-    const result = updateReservationStatus(reference, status, disposition, confirmedRefundCents);
-    if (!result.ok) {
-      setFeedback({message: t(result.reason === "notFound" ? "reservationNotFound" : "invalidStatusChange"), error: true});
-      return;
+  async function apply(reservation: DemoReservation, status: Exclude<Action, "details">, disposition: SlotDisposition = "release", refundCents = 0) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    try {
+      let result;
+      if (persistentReservations) {
+        const id = reservation.id;
+        if (!id) throw new Error("Missing reservation ID");
+        result = await transitionReservation(status === "confirmed" ? {id, action: "confirm"} : {
+          id, action: status === "rejected" ? "reject" : "cancel", disposition, refundCents,
+        });
+      } else {
+        if (!await verifyStaff()) return;
+        result = updateReservationStatus(reservation.reference, status, disposition, refundCents);
+      }
+      if (!result.ok) {
+        const messages = {notFound: "reservationNotFound", invalidTransition: "invalidStatusChange",
+          forbidden: "transitionForbidden", unavailable: "transitionUnavailable"} as const;
+        setFeedback({message: t(messages[result.reason]), error: true});
+        if (persistentReservations) router.refresh();
+        return;
+      }
+      const messages = [t(status === "confirmed" ? "reservationConfirmed" : status === "rejected" ? "reservationRejected" : "reservationCancelled")];
+      if (result.disposition) messages.push(t(`disposition_${result.disposition}`));
+      if (result.refunded) messages.push(t(persistentReservations ? "ledgerRefundRecorded" : "refundRecorded"));
+      setFeedback({message: messages.join(" ")});
+    } catch {
+      setFeedback({message: t("transitionUnavailable"), error: true});
+      if (persistentReservations) router.refresh();
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
     }
-    const statusMessage = t(status === "confirmed" ? "reservationConfirmed" : status === "rejected" ? "reservationRejected" : "reservationCancelled");
-    const messages = [statusMessage];
-    if (result.disposition) messages.push(t(`disposition_${result.disposition}`));
-    if (result.refunded) messages.push(t("refundRecorded"));
-    setFeedback({message: messages.join(" ")});
   }
 
   function request(reservation: DemoReservation, action: Action) {
     setFeedback(undefined);
-    if (action === "confirmed") apply(reservation.reference, action);
+    if (action === "confirmed") void apply(reservation, action);
     else setDialog({reference: reservation.reference, action});
   }
 
   const selected = reservations.find((item) => item.reference === dialog?.reference);
   return {
     request,
+    busy,
     feedback: feedback && <p className={`mb-4 rounded-xl px-4 py-3 text-sm ${feedback.error ? "bg-[#f8e6df] text-[#842f22]" : "bg-[#e6ebdf] text-[#395136]"}`} role={feedback.error ? "alert" : "status"}>{feedback.message}</p>,
     dialog: dialog && selected && <ReservationDialog
       key={`${selected.reference}-${dialog.action}`}
@@ -128,7 +157,7 @@ export function useReservationActions() {
       payment={records.find((item) => item.reference === selected.reference)}
       onClose={() => setDialog(undefined)}
       onConfirm={(disposition, confirmedRefundCents) => {
-        if (dialog.action !== "details") apply(selected.reference, dialog.action, disposition, confirmedRefundCents);
+        if (dialog.action !== "details") void apply(selected, dialog.action, disposition, confirmedRefundCents);
         setDialog(undefined);
       }}
     />,
@@ -146,9 +175,11 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
   const [disposition, setDisposition] = useState<SlotDisposition>("release");
   const refundable = payment?.status === "paid" ? payment.receivedCents - payment.refundedCents : 0;
   const detailsOnly = action === "details";
-  const {appointments} = useDemo();
-  const shared = appointments.find((item) => item.slotId === reservation.slotId)?.activeReservations
-    .some((item) => item.reference !== reservation.reference);
+  const {slotReservations, now, persistentReservations} = useDemo();
+  const shared = slotReservations.some(item => item.slotId === reservation.slotId
+    && item.reference !== reservation.reference && isActiveReservation(item, now));
+  const onSiteRefund = persistentReservations && refundable > 0 && payment?.provider === "on_site";
+  const [reimbursed, setReimbursed] = useState(false);
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
@@ -168,8 +199,11 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
         {(payment?.status === "unpaid" || payment?.status === "pending") && <p className="mt-2 text-sm text-[#68584d]">{t("voidPaymentNotice")}</p>}
         {payment?.status === "refunded" && <p className="mt-2 text-sm text-[#68584d]">{t("alreadyRefunded")}</p>}
         {refundable > 0 && <div className="mt-3 rounded-xl bg-[#f7ebd8] px-4 py-3 text-sm leading-6">
-          <p className="font-semibold">{t("fullRefundAmount", {amount: euros(refundable, locale)})}</p>
-          <p>{t("simulatedRefundNotice")}</p>
+          <p className="font-semibold">{t(persistentReservations ? "ledgerRefundAmount" : "fullRefundAmount", {amount: euros(refundable, locale)})}</p>
+          {onSiteRefund ? <label className="flex items-center gap-2">
+            <input type="checkbox" checked={reimbursed} onChange={event => setReimbursed(event.target.checked)} />
+            {t("confirmReimbursement")}
+          </label> : <p>{t(persistentReservations ? "qaRefundNotice" : "simulatedRefundNotice")}</p>}
         </div>}
         {shared ? <p className="mt-5 rounded-xl bg-[#eee9d9] px-4 py-3 text-sm">{t("sharedAppointment")}</p> : <fieldset className="mt-5 space-y-2">
           <legend className="mb-1 font-semibold">{t("appointmentAfterAction")}</legend>
@@ -183,7 +217,7 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
         </fieldset>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button className={buttonStyles("secondary")} onClick={close} type="button">{t("keepReservation")}</button>
-          <button className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(shared ? "release" : disposition, refundable);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
+          <button disabled={onSiteRefund && !reimbursed} className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(shared ? "release" : disposition, refundable);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
         </div>
       </>}
     </dialog>

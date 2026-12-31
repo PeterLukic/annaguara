@@ -2,7 +2,7 @@ import "server-only";
 
 import {z} from "zod";
 import {staffAccess} from "@/lib/admin/access";
-import {localDateTime, reservationStatuses, type DemoReservation, type SlotReservation} from "@/lib/demo/data";
+import {closureOutcomes, localDateTime, reservationStatuses, type DemoReservation, type SlotReservation} from "@/lib/demo/data";
 import {paymentMethods, paymentProviders, paymentStatuses, type DemoPayment} from "@/lib/demo/payments";
 import type {DemoService} from "@/lib/demo/services";
 import {getServerClient} from "@/lib/supabase/server";
@@ -25,7 +25,7 @@ const row = z.object({
   count: z.int().positive(), status: z.enum(reservationStatuses), pricing_mode: z.enum(["perBooking", "perParticipant"]),
   participant_term: z.enum(["children", "participants"]), unit_cents: z.int(), total_cents: z.int(),
   customer_name: z.string().nullish(), customer_email: z.string().nullish(), phone_e164: z.string().nullish(),
-  reservation_status_history: z.array(change.extend({status: z.enum(reservationStatuses)})).optional(),
+  reservation_status_history: z.array(change.extend({status: z.enum(reservationStatuses), disposition: z.enum(closureOutcomes).nullable()})).optional(),
   payments: z.union([z.array(payment).max(1), payment, z.null()]).optional(),
 });
 
@@ -40,11 +40,10 @@ function interval(r: z.infer<typeof slotRow>) {
 }
 
 const snapshotFields = "id,reference,slot_id,service_id_at_booking,created_at,name_en,name_sl,starts_at,ends_at,count,status,pricing_mode,participant_term,unit_cents,total_cents";
-const historyFields = "reservation_status_history(id,status,changed_at),payments(id,provider,method,status,due_cents,received_cents,payment_history(id,status,changed_at),refunds(state,amount_cents,requested_at))";
+const historyFields = "reservation_status_history(id,status,changed_at,disposition),payments(id,provider,method,status,due_cents,received_cents,payment_history(id,status,changed_at),refunds(state,amount_cents,requested_at))";
 
-function history<T extends string>(entries: {id: number; changed_at: string; status: T}[]) {
-  return entries.sort((a,b) => Date.parse(a.changed_at) - Date.parse(b.changed_at) || a.id - b.id)
-    .map(entry => ({status: entry.status, changedAt: entry.changed_at}));
+function ordered<T extends {id: number; changed_at: string}>(entries: T[]) {
+  return entries.sort((a,b) => Date.parse(a.changed_at) - Date.parse(b.changed_at) || a.id - b.id);
 }
 
 export async function getStaffLedger(view: View, services: DemoService[]): Promise<StaffLedger> {
@@ -94,9 +93,9 @@ export async function getStaffLedger(view: View, services: DemoService[]): Promi
     const {date, time, duration} = interval(r);
     const shared = {reference: r.reference, serviceName: {en: r.name_en, sl: r.name_sl}, date, time,
       participantCount: r.count, serviceId: slugs.get(r.service_id_at_booking) ?? r.service_id_at_booking};
-    reservations.push({...shared, duration, status: r.status, slotId: r.slot_id, participantTerm: r.participant_term,
+    reservations.push({...shared, id: r.id, duration, status: r.status, slotId: r.slot_id, participantTerm: r.participant_term,
       pricingMode: r.pricing_mode, unitPriceCents: r.unit_cents, totalPriceCents: r.total_cents,
-      history: history(r.reservation_status_history ?? []),
+      history: ordered(r.reservation_status_history ?? []).map(h => ({status: h.status, changedAt: h.changed_at, disposition: h.disposition})),
       ...(full ? {contact: {name: r.customer_name ?? null, email: r.customer_email ?? null, phone: r.phone_e164 ?? null}} : {})});
     if (!full) continue;
     if (!r.reservation_status_history || r.payments === undefined) throw new Error("Incomplete reservation ledger");
@@ -105,7 +104,8 @@ export async function getStaffLedger(view: View, services: DemoService[]): Promi
     if (!p) continue;
     const refunds = p.refunds.map(f => ({state: f.state, cents: f.amount_cents, requestedAt: f.requested_at}));
     records.push({...shared, id: p.id, customer: r.customer_name ?? null, priceCents: p.due_cents, status: p.status,
-      method: p.method, provider: p.provider, receivedCents: p.received_cents, refunds, history: history(p.payment_history),
+      method: p.method, provider: p.provider, receivedCents: p.received_cents, refunds,
+      history: ordered(p.payment_history).map(h => ({status: h.status, changedAt: h.changed_at})),
       refundedCents: refunds.reduce((sum,f) => sum + (f.state === "succeeded" ? f.cents : 0), 0)});
   }
   return {asOf, reservations, records};
