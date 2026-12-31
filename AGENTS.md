@@ -15,3 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## AnnaGuara development
+
+- Verify the branch and working tree first. Work exclusively on `qa` unless explicitly instructed otherwise. Preserve unrelated user changes.
+- Start every development session with `docs/project-status.md`. Use the repository as the handoff, without relying on chat history. Read only the relevant roadmap section and phase setup instructions, then inspect the affected source and SQL migrations before implementation.
+- Limit changes to the requested phase. Preserve the existing architecture, English and Slovenian support, and approved visual design.
+- Preserve Supabase RLS, authenticated staff sessions, TLS certificate verification and existing security boundaries. Never expose credentials or customer information. Persistent mode must never silently fall back to demo data.
+- Changing environment variables, hosted databases, production or `main` requires explicit authorization. Committing, pushing or deploying also requires explicit authorization. Leave the separate Playwright automation repository untouched unless explicitly requested.
+- After each completed implementation phase, update the relevant sections of `docs/project-status.md`, `docs/production-roadmap.md`, `docs/qa-test-results.md` and the phase setup guide. Record implementation status, required configuration and migrations (including when none are needed), known limitations, verification, outstanding checks and next steps. Separate local results, hosted QA evidence and pending acceptance. Mark a test passed only after execution.

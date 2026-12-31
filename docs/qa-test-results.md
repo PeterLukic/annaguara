@@ -22,11 +22,17 @@ The corrective checks also verified the following.
 - In disposable PostgreSQL, an occupied group slot reached its start time before staff successfully increased its capacity. The existing write RPC rejected capacity below occupancy, stale versions, changes to the service or start, and a disabled staff session. Mocked server-action checks also covered ended and withdrawn slots and past creation.
 - English and Slovenian staff views distinguished paid and refunded QA simulations from unpaid on-site payments and free reservations. Payment totals kept their ledger values and identified the inclusion of simulations.
 
-The browser checks used a simulated Data API. PostgreSQL policy checks used a separate disposable database. Hosted PostgREST embedding, real sessions and cross-browser freshness still require the checks below.
+The local browser checks used a simulated Data API. PostgreSQL policy checks used a separate disposable database.
 
 ## Hosted E3.1 checklist
 
-Use the reviewed QA Preview build and existing staff accounts. Each item below is pending.
+On QA deployment `7f6fee5`, the owner reported these observations:
+
+- The individual reservation and linked payment details displayed correctly. The €59 reservation was pending and its payment was unpaid.
+- Dashboard displayed persistent reservations and statistics.
+- Calendar showed Group meditation with two pending reservations occupying 10 of 12 places, leaving two places available.
+
+The following checklist retains the full acceptance criteria. The observations above cover parts of items 1–3. Full dashboard reconciliation, remaining capacity boundaries, hosted access checks, cross-browser freshness and other unreported cases remain pending. Record results against the QA build used. Detailed regression and external Playwright BDD runs are deferred until QA implementation is complete.
 
 1. Sign in as active staff. Open **Reservations** and locate the manually verified Individual session by its `AG-` reference. Verify the fictional customer details, service, Ljubljana interval, duration, party size, €59 total, pending status, unpaid on-site payment and history. Test the active/history tabs and status filter. Repeat in Slovenian.
 2. Open **Payments**. Filter by method, status and appointment date. Compare the €59 entry's reference, due amount, received amount and outstanding balance with the [E2 verification query](./supabase-public-booking-setup.md#3-verify-with-fictional-qa-bookings). Verify the free meditation reservation has no payment and the Growth fixture shows its successful refund. Use the actual ledger when later fixture edits affect an expected value.
