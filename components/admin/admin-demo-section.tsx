@@ -24,9 +24,13 @@ import {
   type Appointment, type AppointmentStatus, type DemoReservation, type ReservationStatus,
 } from "@/lib/demo/data";
 import {euros} from "@/lib/demo/payments";
+import type {StoredBookingSettings} from "@/lib/reservations/settings";
+import type {StaffPaymentTotals} from "@/lib/reservations/staff-ledger";
 import {seedServices} from "@/lib/demo/services";
 
-export function AdminDemoSection({section, initialDate}: {section: DemoAdminSection; initialDate?: string}) {
+export function AdminDemoSection({section, initialDate, paymentSettings, totals}: {
+  section: DemoAdminSection; initialDate?: string; paymentSettings?: StoredBookingSettings; totals?: StaffPaymentTotals;
+}) {
   const t = useTranslations("AdminDemo");
   const {persistentReservations} = useDemo();
   const ledgerIntro = persistentReservations && ["dashboard", "payments", "bookings", "availability"].includes(section);
@@ -37,7 +41,7 @@ export function AdminDemoSection({section, initialDate}: {section: DemoAdminSect
         <h1 className="text-balance font-serif text-4xl leading-tight tracking-tight sm:text-5xl">{t(section)}</h1>
         <p className="mt-2 max-w-2xl leading-7 text-[#68584d]">{t(ledgerIntro ? `ledgerIntro_${section}` : `${section}Intro`)}</p>
       </header>
-      {section === "dashboard" && <Dashboard />}
+      {section === "dashboard" && <Dashboard totals={totals} />}
       {section === "calendar" && <CalendarView />}
       {section === "availability" && <DemoAvailability initialDate={initialDate} key={initialDate ?? "all"} />}
       {section === "bookings" && <Reservations />}
@@ -47,15 +51,17 @@ export function AdminDemoSection({section, initialDate}: {section: DemoAdminSect
       {section === "meditation-sales" && <DemoMeditationSales />}
       {section === "workshops" && <Workshops />}
       {section === "gallery" && <Gallery />}
-      {section === "settings" && <><Settings />{!persistentReservations && <DemoPaymentSettings />}</>}
+      {section === "settings" && <><Settings />{(!persistentReservations || paymentSettings) && <DemoPaymentSettings stored={paymentSettings} />}</>}
     </>
   );
 }
 
-function Dashboard() {
+function Dashboard({totals}: {totals?: StaffPaymentTotals}) {
   const {now, appointments, services, reservations} = useDemo();
   const t = useTranslations("AdminDemo");
   const common = useTranslations("Common");
+  const payments = useTranslations("Payments");
+  const locale = useLocale();
   const openSlots = appointments.filter((item) => item.bookable);
   const active = reservations.filter((item) => isActiveReservation(item, now));
   const stats = [
@@ -82,6 +88,19 @@ function Dashboard() {
           </Link>
         ))}
       </div>
+      {totals && <section className="demo-panel mt-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-serif text-2xl">{payments("metricsTitle")}</h2>
+          <Link className={buttonStyles("secondary")} href="/admin/payments">{t("payments")}</Link>
+        </div>
+        <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {([["grossMetric", totals.gross_cents], ["refundMetric", totals.refunded_cents],
+            ["revenueMetric", totals.gross_cents - totals.refunded_cents], ["outstanding", totals.outstanding_cents]] as const)
+            .map(([label, cents]) => <div key={label}><dt className="text-sm text-[#68584d]">{payments(label)}</dt>
+              <dd className="font-serif text-3xl tabular-nums">{euros(cents, locale)}</dd></div>)}
+        </dl>
+        {totals.includes_simulated && <p className="mt-3 text-sm text-[#68584d]">{payments("simulatedTotals")}</p>}
+      </section>}
       <section className="demo-panel mt-5">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-serif text-2xl">{t("upcomingSlots")}</h2>

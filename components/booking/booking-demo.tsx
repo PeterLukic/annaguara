@@ -81,7 +81,8 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
   const [pickedInterval, setPickedInterval] = useState<{time: string; duration: number}>();
   const [quantity, setQuantity] = useState(1);
   const submitted = useRef(false);
-  const [details, setDetails] = useState(emptyDetails);
+  const [enteredDetails, setDetails] = useState(emptyDetails);
+  const [consentVersion, setConsentVersion] = useState<number>();
   const [validationAttempt, setValidationAttempt] = useState(0);
   const [phoneReset, setPhoneReset] = useState(0);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
@@ -91,6 +92,8 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
   const [diagnosticId, setDiagnosticId] = useState<string>();
   const [paymentStatus, setPaymentStatus] = useState<"paid" | "unpaid" | "none">();
   const settings = review?.settings ?? bookingSettings ?? demoSettings;
+  const currentConsent = !bookingSettings || consentVersion === (review?.settings.version ?? bookingSettings.version);
+  const details = {...enteredDetails, consent: enteredDetails.consent && currentConsent};
   const [confirmation, setConfirmation] = useState<Receipt | null>(null);
   const [submissionError, setSubmissionError] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -464,7 +467,11 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
             )}
             {bookingSettings && settings.policy[language] && <p className="whitespace-pre-wrap text-sm">{settings.policy[language]}</p>}
             <label className="flex items-start gap-3 text-sm leading-6">
-              <input aria-describedby={errors.includes("consent") ? "booking-consent-error" : undefined} aria-invalid={errors.includes("consent")} checked={details.consent} className="mt-1 size-4 shrink-0 accent-[#493426] aria-invalid:ring-2 aria-invalid:ring-[#9c3d2c]" onChange={(event) => setDetails((current) => ({...current, consent: event.target.checked}))} required type="checkbox" />
+              <input aria-describedby={errors.includes("consent") ? "booking-consent-error" : undefined} aria-invalid={errors.includes("consent")} checked={details.consent} className="mt-1 size-4 shrink-0 accent-[#493426] aria-invalid:ring-2 aria-invalid:ring-[#9c3d2c]" onChange={(event) => {
+                const checked = event.target.checked;
+                setConsentVersion(checked ? bookingSettings?.version : undefined);
+                setDetails(current => ({...current, consent: checked}));
+              }} required type="checkbox" />
               {bookingSettings ? booking("consent") : t("consent")}
             </label>
             {errors.includes("consent") && <p className="field-error" id="booking-consent-error">{fieldError("consent")}</p>}
@@ -478,9 +485,10 @@ function BookingFlow({initialService, services, bookableServices, bookingSetting
         {stage === "payment" && (
           <div className="space-y-5">
             <PaymentOptions persistent={!!bookingSettings} method={paymentAvailable ? method : null} onMethod={setMethod} price={price} settings={settings} />
+            {!currentConsent && <p role="alert">{booking("reviewPolicyAgain")}</p>}
             <div className="flex flex-wrap gap-3">
               <button className={buttonStyles("secondary")} onClick={() => navigate("details")} type="button">{t("back")}</button>
-              <button className={buttonStyles()} disabled={!paymentAvailable} onClick={() => advance("review")} type="button">{t("continue")}</button>
+              <button className={buttonStyles()} disabled={!paymentAvailable || !currentConsent || busy} onClick={() => advance("review")} type="button">{t("continue")}</button>
             </div>
           </div>
         )}

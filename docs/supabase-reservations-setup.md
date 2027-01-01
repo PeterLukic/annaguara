@@ -19,7 +19,7 @@ A slot has many reservations. Each reservation preserves its interval, service U
 | `public.update_booking_settings(version, card, appointment, en, sl)` | Active staff only. Requires the current version. Both methods may be disabled. |
 | `annaguara_booking.create_guest_reservation(key, q)` | Server-mediated on-site or free booking. Creates pending status. An on-site payment starts unpaid. |
 | `annaguara_booking.create_qa_card_reservation(key, q)` | Trusted QA simulator only. Creates confirmed status and one fully paid simulated card payment. |
-| `public.manage_reservation(id, action, amount, disposition)` | Active staff command. Returns the new state or closure disposition. Financial amounts are integer cents. |
+| `public.manage_reservation(id, action, amount, disposition, reimbursed)` | E3.3 active staff command. Returns the new state or closure disposition. Amounts are integer cents. E1 through E3.2 used the four-argument signature. |
 
 Pass one random UUID per intent and the following JSON object as `q`. All values must come from the visitor's reviewed selection or validated input. An omitted method or JSON null represents a free service.
 
@@ -41,7 +41,7 @@ The booking command acquires the D1 transaction lock and locks the slot before s
 - `confirm` moves pending to confirmed. `reject` closes pending. `cancel` closes confirmed. All three require an interval whose end is still in the future.
 - `collect` takes the exact outstanding amount on a confirmed on-site reservation. It moves unpaid to paid and also works after the visit. `refund` takes the exact collected amount and moves paid to refunded while preserving the reservation and seats.
 - A rejection or cancellation takes the exact full amount when a refund is due, otherwise zero. It cancels an uncollected obligation, refunds a paid one, and preserves earlier refunds. Duplicates and invalid transitions fail atomically.
-- For closure, `release` retains a shared slot when others remain. `remove` then fails and rolls back the financial changes too. For the last party, removal withdraws the slot. Release recalculates the interval using today's catalog duration. A started or conflicting interval becomes unavailable.
+- After E3.3, `shared` retains a slot only when another pending or confirmed reservation remains. Both last-party options require zero other active reservations. Removal withdraws the slot. Release recalculates the interval using today's catalog duration. A started or conflicting interval becomes unavailable.
 - A booked individual slot is locked. A booked group slot allows capacity-only changes down to occupancy. Changing the service duration preserves booked intervals. Public availability subtracts occupied places and hides full slots.
 
 ## Read-only QA verification
@@ -82,6 +82,28 @@ QA deployment `7f6fee5` uses the existing E1 migrations and configuration. E3.1 
 
 **Use.** Confirm a pending reservation on Dashboard or Reservations. On Reservations, reject a pending reservation or cancel a confirmed one before its end. Review the appointment and payment in the dialog. For a shared appointment, only the closing party’s places are released. For the last party, choose release or removal. Review the full amount for a paid booking. A simulated card refund creates a ledger entry. For a paid on-site booking, acknowledge actual reimbursement before closing.
 
-**Verify the outcome.** Closure feedback and reservation history show whether the slot was retained, released, removed or unavailable. The RPC checks the status, time, refund amount and occupancy under lock. If a stale action fails or its response is interrupted, review the refreshed reservation and payment history before retrying. Successful actions revalidate the admin views and public booking in both locales. A separate open browser needs a fresh request. Standalone financial actions and settings are deferred to E3.3. [Local checks and pending acceptance](./qa-test-results.md#e32-local-verification)
+**Verify the outcome.** Closure feedback and reservation history show whether the slot was retained, released, removed or unavailable. If a stale action fails or its response is interrupted, review the refreshed reservation and payment history before retrying. Successful actions revalidate the admin views and public booking in both locales. A separate open browser needs a fresh request. [Local checks and pending acceptance](./qa-test-results.md#e32-local-verification)
 
-**Rollback.** Keep guest/simulator execution grants withheld or revoke them from the two designated logins. To pause staff mutations, revoke EXECUTE on `public.manage_reservation(uuid,text,bigint,text)` and `public.update_booking_settings(bigint,boolean,boolean,text,text)` from `authenticated`. Keep the admission and occupancy protections, receipts, histories and refund records while reconciling accepted bookings. Re-enable the reviewed grants after verification. A database restore requires an agreed recovery point and reconciliation of later writes.
+## E3.3 payment management
+
+1. In Supabase, select **annaguara-qa** and confirm that E1 through `20261230000300` is installed. On an existing E1 database, run only [20270101000100_payment_management.sql](../supabase/migrations/20270101000100_payment_management.sql) in full in SQL Editor. Record the migration version in the project's migration tracking. No seed import is needed.
+2. Verify the following read-only query returns true in all four columns. The migration installs the grants. Keep the existing RLS policies and exposed schemas.
+
+   ```sql
+   select to_regprocedure('public.manage_reservation(uuid,text,bigint,text)') is null as old_signature_removed,
+     has_function_privilege('authenticated','public.manage_reservation(uuid,text,bigint,text,boolean)','execute') as staff_rpc,
+     not has_function_privilege('anon','public.manage_reservation(uuid,text,bigint,text,boolean)','execute') as anonymous_blocked,
+     has_function_privilege('authenticated','public.staff_payment_totals()','execute') as staff_totals;
+   ```
+
+3. Use the matching QA application build and reload open staff pages. The RPC signature change requires a coordinated rollout. Earlier builds cannot issue staff transitions against the new schema. No environment changes are required. Retain the existing Supabase reservation, appointment and service modes, staff Auth configuration, verified booking TLS and branch-scoped simulator configuration. [Existing QA variables and grants](./supabase-public-booking-setup.md#2-configure-vercel-preview-for-branch-qa)
+
+**Payments.** Open a payment's details to collect the displayed outstanding amount or refund the full receipt. Completed confirmed visits remain collectible. A refund leaves the reservation and its places intact. On-site refunds require the operator to reimburse the customer and acknowledge it. The QA card option records a simulated refund. To also close an active confirmed booking, choose the separate cancellation action and review the slot outcome.
+
+**Closure.** The new command accepts an explicit shared disposition or a reviewed last-party release/removal. It locks and verifies the current occupancy before changing the reservation or ledger. If the party arrangement changes, reopen the dialog and review the current choices.
+
+**Settings.** Edit the two method switches and each language's policy. Saving with both methods off leaves free bookings available. Clearing a language saves the default review-before-refund policy in that language. The migration resolves previously blank settings and advances their version once. Earlier reservation snapshots retain their original text, including an empty historical snapshot. A stale settings save requires review of the refreshed values. New bookings snapshot the effective policy text and version. Pay by card still requires the existing authorized QA simulator.
+
+**Verification and limitations.** [E3.3 local results and pending QA checks](./qa-test-results.md#e33-local-engineering-verification) cover settlement, settings and the closure correction. Other open sessions need a fresh request to see changes. QA card receipts are included in totals and identified on screen.
+
+**Pausing writes.** To pause E3.3 staff mutations when authorized, revoke EXECUTE on `public.manage_reservation(uuid,text,bigint,text,boolean)` and `public.update_booking_settings(bigint,boolean,boolean,text,text)` from `authenticated`. Preserve the ledger and reconcile outstanding actions before restoring the grants. To pause guest intake, use the separate E2 wrapper revocation procedure.

@@ -5,7 +5,8 @@ import {getTranslations, setRequestLocale} from "next-intl/server";
 import {ServiceScope} from "@/components/demo/demo-provider";
 import {appointmentsDataMode} from "@/lib/appointments/mode";
 import {reservationsDataMode} from "@/lib/reservations/config";
-import {getStaffLedger} from "@/lib/reservations/staff-ledger";
+import {getStaffLedger, getStaffPaymentTotals} from "@/lib/reservations/staff-ledger";
+import {getStoredBookingSettings} from "@/lib/reservations/settings";
 import {getStaffSchedule} from "@/lib/appointments/schedule";
 import {getAdministrativeServices} from "@/lib/services/catalog";
 import {servicesDataMode} from "@/lib/services/mode";
@@ -57,8 +58,11 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
     }
     return getStaffLedger(section === "bookings" || section === "payments" ? section : "schedule", catalog ?? []);
   }
-  const [slots, staffLedger] = await Promise.all([schedule, loadLedger().catch(() => null)]);
-  if (staffLedger === null) {
+  const [slots, staffLedger, settings, totals] = await Promise.all([schedule, loadLedger().catch(() => null),
+    persistentReservations && section === "settings" ? getStoredBookingSettings().catch(() => null) : undefined,
+    persistentReservations && section === "dashboard" ? getStaffPaymentTotals().catch(() => null) : undefined,
+  ]);
+  if (staffLedger === null || settings === null || totals === null) {
     const t = await getTranslations({locale, namespace: "AdminDemo"});
     return <AdminDemoShell persistentReservations><p className="demo-panel" role="alert">{t("ledgerUnavailable")}</p></AdminDemoShell>;
   }
@@ -70,7 +74,9 @@ export default async function AdminSectionPage({params, searchParams}: Props) {
   }
   return (
     <ServiceScope catalog={catalog} databaseSlots={slots ?? (persistentReservations ? [] : undefined)} staffLedger={staffLedger}>
-      <AdminDemoShell persistentAppointments={persistentAppointments} persistentReservations={persistentReservations}><AdminDemoSection section={section} initialDate={initialDate} /></AdminDemoShell>
+      <AdminDemoShell persistentAppointments={persistentAppointments} persistentReservations={persistentReservations}>
+        <AdminDemoSection section={section} initialDate={initialDate} paymentSettings={settings} totals={totals} />
+      </AdminDemoShell>
     </ServiceScope>
   );
 }

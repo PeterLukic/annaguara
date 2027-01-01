@@ -360,6 +360,7 @@
     "ongoing": "V teku · Prijave so zaključene"
   },
   "PublicBooking": {
+    "reviewPolicyAgain": "Nastavitve rezervacij so se spremenile. Vrnite se na prejšnji korak, preglejte veljavna pravila in ponovno potrdite soglasje.",
     "diagnosticId": "Diagnostična oznaka: {id}",
     "label": "Rezervacija",
     "progress": "Koraki rezervacije",
@@ -453,6 +454,7 @@
     "summary": "Povzetek termina"
   },
   "AdminDemo": {
+    "closureChanged": "Število drugih aktivnih rezervacij za ta termin se je spremenilo. Znova odprite rezervacijo in preverite, kaj naj se zgodi s terminom.",
     "loadingStaff": "Nalaganje podatkov studia …",
     "ledgerUnavailable": "Podatkov studia ni bilo mogoče naložiti. Osvežite stran in poskusite znova.",
     "ledgerNotice": "Urejajte rezervacije in termine ter preglejte z njimi povezana plačila.",
@@ -732,6 +734,25 @@
     "reordered": "Vrstni red prikaza je posodobljen."
   },
   "Payments": {
+    "language_en": "Angleščina",
+    "language_sl": "Slovenščina",
+    "grossMetric": "Bruto prejemki",
+    "netReceived": "Neto prejeti znesek",
+    "receiptSaved": "Plačilo na terminu je zabeleženo.",
+    "refundSaved": "Celotno vračilo je zabeleženo.",
+    "writeForbidden": "Za shranjevanje spremembe potrebujete aktivno prijavo z ustreznimi pravicami.",
+    "paymentUnavailable": "Izida ni bilo mogoče preveriti. Pred ponovnim poskusom preglejte zadnje spremembe v zgodovini plačil.",
+    "recording": "Beleženje spremembe plačila …",
+    "onSiteRecord": "Zabeležite znesek, ki ste ga prejeli ali vrnili v studiu.",
+    "persistentSettingsIntro": "Nastavitve veljajo za nove rezervacije. Če izklopite oba načina plačila, so brezplačni termini še vedno na voljo. Simulacija kartičnega plačila je mogoča le v odobrenem okolju QA. Za obnovitev privzetih pravil pustite besedilo prazno.",
+    "defaultPolicyHint": "Za privzeta pravila pustite polje prazno.",
+    "persistentSave": "Shrani nastavitve plačil",
+    "persistentSaved": "Nastavitve plačil so shranjene.",
+    "settingsChanged": "Druga oseba je shranila novejše nastavitve. Pred ponovnim urejanjem preglejte osvežene vrednosti.",
+    "settingsUnavailable": "Nastavitev ni bilo mogoče preveriti. Pred ponovnim poskusom znova naložite stran.",
+    "invalidSettings": "Preverite načina plačila in omejite besedilo pravil na 500 znakov za vsak jezik.",
+    "savingSettings": "Shranjevanje nastavitev …",
+    "publicBooking": "Odpri rezervacije",
     "refundState_requested": "Zahtevano vračilo",
     "refundState_processing": "Vračilo v obdelavi",
     "refundState_succeeded": "Vračilo izvedeno",

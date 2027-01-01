@@ -360,6 +360,7 @@
     "ongoing": "In progress · Booking closed"
   },
   "PublicBooking": {
+    "reviewPolicyAgain": "Booking settings have changed. Go back to review the current policy and confirm your consent.",
     "diagnosticId": "Diagnostic ID: {id}",
     "label": "Booking",
     "progress": "Booking steps",
@@ -453,6 +454,7 @@
     "summary": "Appointment summary"
   },
   "AdminDemo": {
+    "closureChanged": "The parties on this appointment have changed. Reopen the reservation and review what should happen to the slot.",
     "loadingStaff": "Loading studio records…",
     "ledgerUnavailable": "Studio records could not be loaded. Refresh to try again.",
     "ledgerNotice": "Manage reservations and appointments, and review their payment records.",
@@ -732,6 +734,25 @@
     "reordered": "Display order updated."
   },
   "Payments": {
+    "language_en": "English",
+    "language_sl": "Slovenian",
+    "grossMetric": "Gross receipts",
+    "netReceived": "Net received",
+    "receiptSaved": "On-site payment recorded.",
+    "refundSaved": "Full refund recorded.",
+    "writeForbidden": "An active staff session is required to save this change.",
+    "paymentUnavailable": "The result could not be verified. Check the latest payment history before trying again.",
+    "recording": "Recording payment change…",
+    "onSiteRecord": "Record the amount exchanged at the studio.",
+    "persistentSettingsIntro": "These options apply to new bookings. With both methods off, visitors can still book free appointments. Card simulation is available only on an authorized QA deployment. Leave a policy blank to restore its default text.",
+    "defaultPolicyHint": "Leave empty to use the default policy.",
+    "persistentSave": "Save payment settings",
+    "persistentSaved": "Payment settings saved.",
+    "settingsChanged": "Another staff member saved newer settings. Review the refreshed values before editing again.",
+    "settingsUnavailable": "The settings could not be verified. Reload the page before trying again.",
+    "invalidSettings": "Check both payment options and keep each policy within 500 characters.",
+    "savingSettings": "Saving settings…",
+    "publicBooking": "Open booking",
     "refundState_requested": "Refund requested",
     "refundState_processing": "Refund processing",
     "refundState_succeeded": "Refund completed",

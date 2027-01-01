@@ -11,6 +11,18 @@ import {reservationsDataMode} from "./config";
 export type StaffLedger = {asOf?: number; slotReservations?: SlotReservation[]; reservations: DemoReservation[]; records: DemoPayment[]};
 type View = "schedule" | "bookings" | "payments" | {slotIds: string[]};
 
+const totals = z.object({gross_cents: z.int().nonnegative(), refunded_cents: z.int().nonnegative(),
+  outstanding_cents: z.int().nonnegative(), includes_simulated: z.boolean()});
+export type StaffPaymentTotals = z.infer<typeof totals>;
+
+export async function getStaffPaymentTotals(): Promise<StaffPaymentTotals> {
+  const client = await getServerClient();
+  if (!client || await staffAccess(client) !== "staff") throw new Error("Staff access required");
+  const {data, error} = await client.rpc("staff_payment_totals").single();
+  if (error) throw new Error("Payment totals unavailable");
+  return totals.parse(data);
+}
+
 const instant = z.iso.datetime({offset: true});
 const change = z.object({id: z.int(), changed_at: instant});
 const refund = z.object({state: z.enum(["requested", "processing", "succeeded", "failed"]), amount_cents: z.int(), requested_at: instant});

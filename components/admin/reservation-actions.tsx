@@ -27,6 +27,7 @@ export function ReservationStatusBadge({status}: {status: ReservationStatus}) {
 
 type Action = "confirmed" | "rejected" | "cancelled" | "details";
 type RequestAction = (reservation: DemoReservation, action: Action) => void;
+type ReviewedDisposition = SlotDisposition | "shared";
 
 export function ReservationButtons({reservation, onAction, quick = false, busy = false}: {
   reservation: DemoReservation; onAction: RequestAction; quick?: boolean; busy?: boolean;
@@ -69,6 +70,7 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
         ? <>{p("simulatedCard")}<span className="block font-normal">{p("simulatedNotice")}</span></> : p(payment.method)},
       {label: p("received"), value: euros(payment.receivedCents, locale)},
       {label: p("refundedAmount"), value: euros(payment.refundedCents, locale)},
+      ...(payment.provider ? [{label: p("netReceived"), value: euros(payment.receivedCents - payment.refundedCents, locale)}] : []),
       {label: p("outstanding"), value: euros(outstandingCents(payment, reservation), locale)},
     ] : []),
   ];
@@ -95,15 +97,16 @@ export function ReservationDetails({reservation, payment, showHistory = true}: {
 
 export function useReservationActions() {
   const verifyStaff = useAdminGuard();
-  const {updateReservationStatus, records, reservations, persistentReservations} = useDemo();
+  const {updateReservationStatus, records, slotReservations, now, persistentReservations} = useDemo();
   const router = useRouter();
   const t = useTranslations("AdminDemo");
-  const [dialog, setDialog] = useState<{reference: string; action: Exclude<Action, "confirmed">}>();
+  const [dialog, setDialog] = useState<{reservation: DemoReservation; payment?: DemoPayment;
+    shared: boolean; action: Exclude<Action, "confirmed">}>();
   const [feedback, setFeedback] = useState<{message: string; error?: boolean}>();
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
 
-  async function apply(reservation: DemoReservation, status: Exclude<Action, "details">, disposition: SlotDisposition = "release", refundCents = 0) {
+  async function apply(reservation: DemoReservation, status: Exclude<Action, "details">, disposition: ReviewedDisposition = "release", refundCents = 0, reimbursed = false) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -113,15 +116,15 @@ export function useReservationActions() {
         const id = reservation.id;
         if (!id) throw new Error("Missing reservation ID");
         result = await transitionReservation(status === "confirmed" ? {id, action: "confirm"} : {
-          id, action: status === "rejected" ? "reject" : "cancel", disposition, refundCents,
+          id, action: status === "rejected" ? "reject" : "cancel", disposition, refundCents, reimbursed,
         });
       } else {
         if (!await verifyStaff()) return;
-        result = updateReservationStatus(reservation.reference, status, disposition, refundCents);
+        result = updateReservationStatus(reservation.reference, status, disposition === "shared" ? "release" : disposition, refundCents);
       }
       if (!result.ok) {
         const messages = {notFound: "reservationNotFound", invalidTransition: "invalidStatusChange",
-          forbidden: "transitionForbidden", unavailable: "transitionUnavailable"} as const;
+          stale: "closureChanged", forbidden: "transitionForbidden", unavailable: "transitionUnavailable"} as const;
         setFeedback({message: t(messages[result.reason]), error: true});
         if (persistentReservations) router.refresh();
         return;
@@ -142,31 +145,29 @@ export function useReservationActions() {
   function request(reservation: DemoReservation, action: Action) {
     setFeedback(undefined);
     if (action === "confirmed") void apply(reservation, action);
-    else setDialog({reference: reservation.reference, action});
+    else setDialog({reservation, action, payment: records.find(item => item.reference === reservation.reference),
+      shared: slotReservations.some(item => item.slotId === reservation.slotId &&
+        item.reference !== reservation.reference && isActiveReservation(item, now))});
   }
 
-  const selected = reservations.find((item) => item.reference === dialog?.reference);
   return {
     request,
     busy,
     feedback: feedback && <p className={`mb-4 rounded-xl px-4 py-3 text-sm ${feedback.error ? "bg-[#f8e6df] text-[#842f22]" : "bg-[#e6ebdf] text-[#395136]"}`} role={feedback.error ? "alert" : "status"}>{feedback.message}</p>,
-    dialog: dialog && selected && <ReservationDialog
-      key={`${selected.reference}-${dialog.action}`}
-      action={dialog.action}
-      reservation={selected}
-      payment={records.find((item) => item.reference === selected.reference)}
+    dialog: dialog && <ReservationDialog
+      {...dialog}
       onClose={() => setDialog(undefined)}
-      onConfirm={(disposition, confirmedRefundCents) => {
-        if (dialog.action !== "details") void apply(selected, dialog.action, disposition, confirmedRefundCents);
+      onConfirm={(disposition, confirmedRefundCents, reimbursed) => {
+        if (dialog.action !== "details") void apply(dialog.reservation, dialog.action, disposition, confirmedRefundCents, reimbursed);
         setDialog(undefined);
       }}
     />,
   };
 }
 
-function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
+function ReservationDialog({action, reservation, payment, shared, onClose, onConfirm}: {
   action: Exclude<Action, "confirmed">; reservation: DemoReservation; payment?: DemoPayment;
-  onClose: () => void; onConfirm: (disposition: SlotDisposition, confirmedRefundCents: number) => void;
+  shared: boolean; onClose: () => void; onConfirm: (disposition: ReviewedDisposition, confirmedRefundCents: number, reimbursed: boolean) => void;
 }) {
   const t = useTranslations("AdminDemo");
   const locale = useLocale();
@@ -175,9 +176,7 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
   const [disposition, setDisposition] = useState<SlotDisposition>("release");
   const refundable = payment?.status === "paid" ? payment.receivedCents - payment.refundedCents : 0;
   const detailsOnly = action === "details";
-  const {slotReservations, now, persistentReservations} = useDemo();
-  const shared = slotReservations.some(item => item.slotId === reservation.slotId
-    && item.reference !== reservation.reference && isActiveReservation(item, now));
+  const {persistentReservations} = useDemo();
   const onSiteRefund = persistentReservations && refundable > 0 && payment?.provider === "on_site";
   const [reimbursed, setReimbursed] = useState(false);
   useEffect(() => {
@@ -217,7 +216,7 @@ function ReservationDialog({action, reservation, payment, onClose, onConfirm}: {
         </fieldset>}
         <div className="mt-6 flex flex-wrap justify-end gap-2">
           <button className={buttonStyles("secondary")} onClick={close} type="button">{t("keepReservation")}</button>
-          <button disabled={onSiteRefund && !reimbursed} className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(shared ? "release" : disposition, refundable);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
+          <button disabled={onSiteRefund && !reimbursed} className={buttonStyles()} onClick={() => {dialog.current?.close(); onConfirm(shared ? "shared" : disposition, refundable, reimbursed);}} type="button">{t(action === "rejected" ? "confirmReject" : "confirmCancellation")}</button>
         </div>
       </>}
     </dialog>

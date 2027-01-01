@@ -12,12 +12,15 @@ export type PaymentStatusHistoryEntry = {
   changedAt: string;
 };
 
-export const initialPaymentSettings = {
-  methods: {card: true, appointment: true} satisfies Record<PaymentMethod, boolean>,
-  policy: {sl: "", en: ""},
+export type PaymentSettings = {
+  methods: Record<PaymentMethod, boolean>;
+  policy: {sl: string; en: string};
 };
 
-export type PaymentSettings = typeof initialPaymentSettings;
+export const initialPaymentSettings: PaymentSettings = {
+  methods: {card: true, appointment: true},
+  policy: {sl: "", en: ""},
+};
 
 export type DemoPayment = {
   id?: string;
@@ -154,6 +157,7 @@ export function paymentMetrics(records: DemoPayment[], reservations: DemoReserva
   return records.reduce((totals, payment) => {
     const reservation = byReference.get(payment.reference);
     const balance = outstandingCents(payment, reservation);
+    totals.gross += payment.receivedCents;
     totals.revenue += payment.receivedCents - payment.refundedCents;
     totals.refunds += payment.refundedCents;
     totals.outstanding += balance;
@@ -161,5 +165,5 @@ export function paymentMetrics(records: DemoPayment[], reservations: DemoReserva
     if (balance > 0) totals.unpaid++;
     if (payment.status === "pending" && !reservationClosed(reservation)) totals.pending++;
     return totals;
-  }, {revenue: 0, outstanding: 0, refunds: 0, paid: 0, unpaid: 0, pending: 0});
+  }, {gross: 0, revenue: 0, outstanding: 0, refunds: 0, paid: 0, unpaid: 0, pending: 0});
 }

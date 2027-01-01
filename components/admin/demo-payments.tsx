@@ -10,7 +10,8 @@ import { ReservationStatusBadge, useReservationActions } from "@/components/admi
 import { useDemo } from "@/components/demo/demo-provider";
 import { buttonStyles } from "@/components/ui/button-styles";
 import { SelectField } from "@/components/ui/select-field";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
+import { recordPayment } from "@/lib/reservations/staff-actions";
 import { appointmentRange, appointmentTimeLabel, businessTimestamp, displayDate, isActiveReservation, type DemoReservation } from "@/lib/demo/data";
 import {
   availablePaymentAction, euros, outstandingCents, paymentMethods, paymentMetrics, paymentStatuses,
@@ -34,6 +35,7 @@ export function DemoPayments() {
   ));
   const totals = paymentMetrics(records, reservations);
   const metrics = [
+    ...(persistentReservations ? [{label: "grossMetric", value: euros(totals.gross, locale), icon: Banknote}] as const : []),
     { label: "revenueMetric", value: euros(totals.revenue, locale), icon: Banknote },
     { label: "outstanding", value: euros(totals.outstanding, locale), icon: Wallet },
     { label: "refundMetric", value: euros(totals.refunds, locale), icon: RotateCcw },
@@ -75,7 +77,7 @@ export function DemoPayments() {
       <section className="demo-panel">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-serif text-2xl" ref={recordsHeading} tabIndex={-1}>{t("recordsTitle")}</h2>
-          {!persistentReservations && <Link className={buttonStyles("secondary")} href="/admin/settings#payment-settings">{t("settingsTitle")}</Link>}
+          <Link className={buttonStyles("secondary")} href="/admin/settings#payment-settings">{t("settingsTitle")}</Link>
         </div>
         <div className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="block min-w-0">
@@ -158,13 +160,16 @@ function PaymentDetails({ payment, reservation, onClose }: {
   const capacity = useTranslations("Capacity");
   const locale = useLocale();
   const verifyStaff = useAdminGuard();
+  const router = useRouter();
   const { now, confirmPaymentAction, persistentReservations } = useDemo();
   const cancellation = useReservationActions();
   const dialog = useRef<HTMLDialogElement>(null);
   const summary = useRef<HTMLDivElement>(null);
   const [confirmation, setConfirmation] = useState<{ action: PaymentAction; amount: number }>();
-  const [failed, setFailed] = useState(false);
-  const action = persistentReservations ? null : availablePaymentAction(payment, reservation);
+  const inFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{key: string; error?: boolean}>();
+  const action = availablePaymentAction(payment, reservation);
   const active = reservation && isActiveReservation(reservation, now);
   const canCancel = active && reservation.status === "confirmed";
   const total = reservation?.totalPriceCents ?? payment.priceCents;
@@ -175,6 +180,7 @@ function PaymentDetails({ payment, reservation, onClose }: {
   const balances = [
     { label: "received", cents: payment.receivedCents },
     { label: "refundedAmount", cents: payment.refundedCents },
+    ...(persistentReservations ? [{label: "netReceived", cents: payment.receivedCents - payment.refundedCents}] as const : []),
     { label: "outstanding", cents: outstandingCents(payment, reservation) },
   ] as const;
   const awaitingApproval = payment.status === "unpaid" && reservation?.status === "pending";
@@ -196,11 +202,34 @@ function PaymentDetails({ payment, reservation, onClose }: {
     onClose();
   }
 
-  async function confirm() {
-    if (!confirmation) return;
-    if (!await verifyStaff()) return;
-    setFailed(!confirmPaymentAction(payment.reference, confirmation.action, confirmation.amount));
+  async function confirm(reimbursed: boolean) {
+    if (!confirmation || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setFeedback(undefined);
     setConfirmation(undefined);
+    try {
+      if (persistentReservations) {
+        if (!reservation?.id) throw new Error("Missing reservation ID");
+        const refund = confirmation.action === "refundPayment";
+        const result = await recordPayment({id: reservation.id, action: refund ? "refund" : "collect",
+          amount: confirmation.amount, reimbursed});
+        if (result.ok) setFeedback({key: refund ? "refundSaved" : "receiptSaved"});
+        else {
+          setFeedback({key: result.reason === "forbidden" ? "writeForbidden" :
+            result.reason === "unavailable" ? "paymentUnavailable" : "actionFailed", error: true});
+          router.refresh();
+        }
+      } else if (await verifyStaff() && !confirmPaymentAction(payment.reference, confirmation.action, confirmation.amount)) {
+        setFeedback({key: "actionFailed", error: true});
+      }
+    } catch {
+      setFeedback({key: "paymentUnavailable", error: true});
+      if (persistentReservations) router.refresh();
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
   }
 
   return (
@@ -222,7 +251,8 @@ function PaymentDetails({ payment, reservation, onClose }: {
             </div>
             <div><span className="sr-only">{t("status")} </span><PaymentStatusBadge status={payment.status} /></div>
           </div>
-          <p className={`mt-2 text-sm leading-6 ${payment.status === "paid" ? "font-semibold text-[#395136]" : "text-[#68584d]"}`} role="status">{t(payment.provider === "qa_simulator" ? "simulatedNotice" : statusMessages[payment.status])}</p>
+          <p className={`mt-2 text-sm leading-6 ${payment.status === "paid" ? "font-semibold text-[#395136]" : "text-[#68584d]"}`} role="status">{t(statusMessages[payment.status])}</p>
+          {payment.provider === "qa_simulator" && <p className="text-sm">{t("simulatedNotice")}</p>}
           {awaitingApproval && <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline decoration-[#c9a96e] underline-offset-4" href="/admin/bookings">{t("openReservations")}</Link>}
           <dl className="mt-3 grid gap-2 border-t border-[#493426]/12 pt-3 text-sm sm:grid-cols-3">
             {balances.map(({ label, cents }) => (
@@ -263,22 +293,24 @@ function PaymentDetails({ payment, reservation, onClose }: {
           </ol>
         </details>
 
-        {failed && <p className="mt-4 rounded-xl bg-[#f8e6df] p-3 text-sm text-[#842f22]" role="alert">{t("actionFailed")}</p>}
+        {busy && <p className="mt-4 text-sm" role="status">{t("recording")}</p>}
+        {feedback && <p className={`mt-4 rounded-xl p-3 text-sm ${feedback.error ? "bg-[#f8e6df] text-[#842f22]" : "bg-[#e6ebdf]"}`} role={feedback.error ? "alert" : "status"}>{t(feedback.key)}</p>}
         {cancellation.feedback && <div className="mt-4">{cancellation.feedback}</div>}
         {action === "markAppointmentPaymentReceived" && (
-          <button className={`${buttonStyles()} mt-5 w-full sm:w-auto`} onClick={() => setConfirmation({ action, amount: total })} type="button">{t("markPaid")}</button>
+          <button disabled={busy} className={`${buttonStyles()} mt-5 w-full sm:w-auto`} onClick={() => setConfirmation({ action, amount: outstandingCents(payment, reservation) })} type="button">{t("markPaid")}</button>
         )}
         {action === "refundPayment" && (
           <div className="mt-5 grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               {active && <p className="flex-1 basis-56 text-sm leading-6 text-[#68584d]">{t("keepReservationHint")}</p>}
-              <button className={buttonStyles("secondary")} onClick={() => setConfirmation({ action, amount: total })} type="button">{t(active ? "refundOnly" : "refundPayment")}</button>
+              <button disabled={busy || cancellation.busy} className={buttonStyles("secondary")} onClick={() => setConfirmation({ action, amount: payment.receivedCents - payment.refundedCents })} type="button">{t(active ? "refundOnly" : "refundPayment")}</button>
             </div>
             {canCancel && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#493426]/12 pt-3">
               <p className="flex-1 basis-56 text-sm leading-6 text-[#68584d]">{t("cancelAndRefundHint")}</p>
               <button
                 className="inline-flex min-h-11 items-center justify-center rounded-full border border-red-300 bg-red-50 px-5 py-3 text-sm font-medium text-red-800 transition hover:border-red-400 hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                 onClick={() => cancellation.request(reservation, "cancelled")}
+                disabled={busy || cancellation.busy}
                 type="button"
               >
                 {t("cancelAndRefund")}
@@ -295,6 +327,7 @@ function PaymentDetails({ payment, reservation, onClose }: {
         action={confirmation.action}
         amount={euros(confirmation.amount, locale)}
         active={!!active}
+        provider={persistentReservations ? payment.provider : undefined}
         onCancel={() => setConfirmation(undefined)}
         onConfirm={confirm}
       />}
@@ -303,12 +336,16 @@ function PaymentDetails({ payment, reservation, onClose }: {
   );
 }
 
-function PaymentConfirmation({ action, amount, active, onCancel, onConfirm }: {
-  action: PaymentAction; amount: string; active: boolean; onCancel: () => void; onConfirm: () => void;
+function PaymentConfirmation({ action, amount, active, provider, onCancel, onConfirm }: {
+  action: PaymentAction; amount: string; active: boolean; provider?: DemoPayment["provider"];
+  onCancel: () => void; onConfirm: (reimbursed: boolean) => void;
 }) {
   const t = useTranslations("Payments");
   const dialog = useRef<HTMLDialogElement>(null);
   const refund = action === "refundPayment";
+  const admin = useTranslations("AdminDemo");
+  const requiresReceipt = refund && provider === "on_site";
+  const [reimbursed, setReimbursed] = useState(false);
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -317,7 +354,7 @@ function PaymentConfirmation({ action, amount, active, onCancel, onConfirm }: {
   function finish(confirmed: boolean) {
     if (!dialog.current?.open) return;
     dialog.current.close();
-    if (confirmed) onConfirm();
+    if (confirmed) onConfirm(reimbursed);
     else onCancel();
   }
 
@@ -326,11 +363,15 @@ function PaymentConfirmation({ action, amount, active, onCancel, onConfirm }: {
       <h2 className="font-serif text-2xl" id="payment-confirm-title">{t(refund ? "refundQuestion" : "receiptQuestion", { amount })}</h2>
       <p className="mt-3 text-sm leading-6 text-[#68584d]" id="payment-confirm-description">
         {refund && active && <span className="block">{t("keepReservationHint")}</span>}
-        {t("detailsNotice")}
+        {provider ? (provider === "qa_simulator" ? admin("qaRefundNotice") : t("onSiteRecord")) : t("detailsNotice")}
       </p>
+      {requiresReceipt && <label className="mt-3 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={reimbursed} onChange={event => setReimbursed(event.target.checked)} />
+        {admin("confirmReimbursement")}
+      </label>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
         <button className={buttonStyles("secondary")} onClick={() => finish(false)} type="button">{t("cancel")}</button>
-        <button className={buttonStyles()} onClick={() => finish(true)} type="button">{t(refund ? "confirmRefund" : "confirmPayment")}</button>
+        <button disabled={requiresReceipt && !reimbursed} className={buttonStyles()} onClick={() => finish(true)} type="button">{t(refund ? "confirmRefund" : "confirmPayment")}</button>
       </div>
     </dialog>
   );

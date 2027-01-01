@@ -79,7 +79,7 @@ from public.reservations r left join public.payments p on p.reservation_id = r.i
 where r.reference = '<AG-REFERENCE>';
 ```
 
-The confirmation shows the initial state created by the command. E3.1 displays stored statuses to staff. Staff transitions remain pending. Successful intake refreshes the database availability projection. Stored slot capacity stays at its configured maximum.
+The confirmation shows the initial state created by the command. Successful intake refreshes the database availability projection. Stored slot capacity stays at its configured maximum. E3.3 adds staff collection, refunds and versioned settings with one incremental migration. New bookings use the effective policy in the visitor's language, including the default for a blank policy. Both paid methods can be switched off while free bookings stay available. An open review using an older version must be reviewed again. [Staff setup and migration order](./supabase-reservations-setup.md#e33-payment-management)
 
 ## Diagnose a failed QA confirmation
 

@@ -61,5 +61,28 @@ After review and an authorized QA deployment, record results against the build u
 1. In two staff browsers, open the same pending booking. Confirm it from Dashboard and try the stale rejection in the second browser. Verify one new confirmed history entry, unchanged occupancy and unchanged payment.
 2. Fill a group with two parties. Open a removal dialog before the second booking and submit it after the booking. Verify rollback. Reopen the dialog, close one party and check its exact released quantity in Reservations, Dashboard, Calendar, Appointments and fresh public availability.
 3. Exercise last-party release and removal, a release blocked by the current duration, an ongoing visit and an ended visit. Reconcile reservation history, slot withdrawal and public availability in each case.
-4. Cover free, unpaid, already-refunded and QA simulated paid bookings. Check the reviewed amount, linked payment and refund history, payment totals and duplicate submission. Check error recovery after a lost response. Verify both locales and confirm that Payments and payment settings still expose no standalone financial controls.
-5. Recheck signed-out, non-staff and disabled sessions, including a session disabled after opening a dialog. Verify both locales with a fresh request in a second browser. No new manual configuration or migration is required.
+4. Cover free, unpaid, already-refunded and QA simulated paid bookings. Check the reviewed amount, linked payment and refund history, payment totals and duplicate submission. Check error recovery after a lost response. The absence of standalone controls was an E3.2-only expectation. Use the E3.3 checklist for the current build.
+5. Recheck signed-out, non-staff and disabled sessions, including a session disabled after opening a dialog. Verify both locales with a fresh request in a second browser.
+
+## E3.3 local engineering verification
+
+The following checks ran against the QA branch changes based on `2c640bf`. SQL checks used a disposable loopback PostgreSQL 18 instance, local Supabase role/Auth/Storage stand-ins and the repository migrations. The four E1 fixture reservations were seeded before the upgrade. Settlement and race checks used separate local bookings.
+
+| Executed check | Observed result |
+|---|---|
+| TypeScript, ESLint, production build | `npm run typecheck` and `npm run lint` passed. `npm run build` passed in an isolated source copy with the installed dependencies and without project environment files. |
+| Translations | Both JSON catalogs parsed with unique keys. All 790 message paths and their named ICU arguments matched. |
+| Incremental upgrade | All four reservations, payments, refunds, both histories and slots compared equal before and after the migration. The old command signature was absent. |
+| Locked shared-slot review | Two PostgreSQL sessions closed different parties from the same shared slot. The second session waited for the first, then received SQLSTATE `40001`. Its paid reservation retained its original status, receipt and history. A fresh last-party removal succeeded. A separate complete row comparison showed no changes to reservations, slots, payment/refund rows or histories after stale rejection. Last-party release and rejection of a last-party choice for a shared slot also passed. |
+| Collection and refunds | Pending collection, wrong amounts, duplicate settlement and an unacknowledged on-site refund were rejected. Confirmed and ended confirmed visits accepted exact collection. Full on-site and simulated card refunds preserved gross receipts and reservation status. Occupied places, successful refund amounts, staff attribution and dashboard balance deltas were checked. Closing a previously refunded booking succeeded without another refund. |
+| Settings and booking | A version-matched save disabled both methods. A stale save failed and retained the newer values. Both paid methods were rejected. A free booking succeeded with the new Slovenian policy and no payment row. Stale booking policy versions failed. Each language's blank fallback and preservation of an earlier policy snapshot were checked. |
+| Authorization | Anonymous lacked EXECUTE on management, settings writes and totals. Authenticated disabled and non-staff identities were denied by all three commands and saw zero payment rows. |
+
+## Pending E3.3 hosted acceptance
+
+No hosted E3.3 migration, deployment or E2E run has been performed for this implementation. When authorized, apply the [QA setup](./supabase-reservations-setup.md#e33-payment-management) and use separate fictional records for acceptance.
+
+1. Reconcile Dashboard, Reservations, Payments, payment details and histories across both locales and screen sizes. Verify confirmed past-visit collection, reimbursement acknowledgement, refund-only seat retention and cancellation with refund. Compare database amounts, audit actors and gross/refunded/net/outstanding balances.
+2. Use two staff browsers for shared-to-last and last-to-shared closure changes, concurrent settlement, settings conflicts and interrupted responses. Verify the newest ledger before retrying and refresh a separate open tab. Exercise signed-out, disabled and unauthorized sessions against hosted Auth and the Data API.
+3. Check both method switches individually and together, free booking, QA simulator gating, both policy languages, blank fallback, historic snapshots and an open public review after a settings change.
+4. Preserve all four E1 fixtures and the existing D2/E2/E3 acceptance backlog. Full manual regression and external Playwright BDD are deferred until the remaining implementation phases finish. Phase F is the next implementation phase.
