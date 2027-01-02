@@ -138,7 +138,7 @@ Not exercised: the automatic worker start after a real booking, hosted Supabase 
 
 ## F1.2 corrections and verification
 
-Run on 2 January 2027 against the uncommitted F1.2 changes on `578b25f`. Findings 2 to 4 were first reproduced with the unmodified code and the published checks. All checks used disposable loopback PostgreSQL 18.1 databases and simulated provider responses. No email was sent and no hosted system was contacted.
+The local checks ran on 2 January 2027 against the F1.2 changes subsequently committed as `e8bb807` on top of `578b25f`. Findings 2 to 4 were first reproduced with the unmodified code and the published checks. The checks used disposable loopback PostgreSQL 18.1 databases and simulated provider responses. F1.2 received READY TO COMMIT. The four follow-up findings and all seven original F1 findings are resolved locally.
 
 | Finding | Original problem | Correction | Verification and actual result | Remaining limitation |
 |---|---|---|---|---|
@@ -160,7 +160,7 @@ Not exercised: hosted Supabase, the pooler, Vercel, the automatic worker start a
 
 ## Pending F1 hosted acceptance
 
-None of these checks has run. Follow the [email setup](./transactional-email-setup.md) after review and authorization, and use fictional bookings.
+All hosted checks below remain pending. Follow the [email setup](./transactional-email-setup.md) once the QA rollout is authorized, and use fictional bookings. Full manual regression and the external Playwright suite remain deferred until QA implementation is complete.
 
 1. Complete the nine [rollout steps](./transactional-email-setup.md#roll-out-in-qa) in order and record every result with project, date and evidence. Confirm that the E1 fixtures have no notices and that QA has no Resend settings.
 2. Call the worker on the direct URL of an older deployment. Confirm 503 or 404. Make a booking there and confirm that the F1.2 worker captures its notices.

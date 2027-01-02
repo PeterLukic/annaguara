@@ -2,7 +2,7 @@
 
 Phase F1 queues a customer and an administrator notice with every new persistent booking and lets a protected worker capture them in QA. QA and local environments never contact an email provider.
 
-**Status.** F1 is committed as `a730765` and F1.1 as `578b25f`, both on `origin/qa`. F1.2 corrects the findings of the F1.1 review. It is implemented and verified locally, uncommitted. It adds no migration.
+**Status.** The F1.2 implementation is on `qa` at `e8bb807`, following F1 at `a730765` and F1.1 at `578b25f`. Local verification is complete. F1.2 uses the existing migrations and introduces the restricted login `annaguara_mailer_v2`. Hosted migration application, configuration and acceptance await verification.
 
 | Migration | Created | Applied to hosted QA | Hosted acceptance |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Phase F1 queues a customer and an administrator notice with every new persistent
 2. The booking action starts the worker after its response. This start is best-effort. Anything it misses stays queued for the next booking or a call to `POST /api/notifications/dispatch`.
 3. The worker leases one row at a time for two minutes, stores the exact message, delivers it and records the outcome. Before each send the database checks the lease, the expiry and the retry window again under the row lock.
 
-Bookings need only the migrations. Their configuration is checked separately from email. With missing or invalid email settings, a missing login, secret or environment name, or with dispatch paused, bookings still succeed and their rows wait or expire.
+Booking configuration is checked separately from email. Once F1 is installed, bookings enqueue notices even when the mailer is unavailable or dispatch is paused. The database environment must be named before booking for those notices to be eligible for dispatch. `CRON_SECRET` protects the HTTP route. The trusted post-booking callback can start a configured worker without it.
 
 | State | Meaning |
 |---|---|
@@ -54,7 +54,7 @@ A timeout, a server error or a success response without a valid message ID may h
 
 ## Roll out in QA
 
-Every step requires authorization. Work only in **annaguara-qa**. Dispatch stays off from step 2 until step 9. Bookings work throughout and their notices wait in the queue, for at most three days.
+The hosted rollout requires separate authorization. Work only in **annaguara-qa**. Keep dispatch off from step 2 until step 9. Bookings remain available throughout. Bookings made before F1 have no notices. After the database is named in step 5, queued notices remain eligible until the earlier of the appointment start and three days after creation.
 
 Start with the read-only [installation check](../supabase/qa/check_email_outbox.sql). `F1 missing` means a fresh installation. Any other result means an existing F1 installation.
 
