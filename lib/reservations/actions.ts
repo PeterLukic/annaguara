@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {headers} from "next/headers";
 import {checkRateLimit} from "@/lib/security/rate-limit";
 import {bookingRequest} from "@/lib/validation/booking";
+import {scheduleNotificationDispatch} from "@/lib/notifications/schedule";
 import {createGuestBooking} from "./database";
 import {reportBookingFailure, type BookingStage} from "./diagnostics";
 
@@ -18,7 +19,10 @@ export async function submitGuestBooking(input: unknown) {
     stage = "validate";
     const result = bookingRequest.safeParse(input);
     if (!result.success) return {error: "invalid"} as const;
-    return await createGuestBooking(result.data.key, result.data.quote);
+    const booking = await createGuestBooking(result.data.key, result.data.quote);
+    // The booking and its outbox rows are committed. Dispatch cannot change this result.
+    if ("reference" in booking) scheduleNotificationDispatch();
+    return booking;
   } catch (error) {
     return reportBookingFailure(stage, error);
   }

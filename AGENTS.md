@@ -24,3 +24,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Preserve Supabase RLS, authenticated staff sessions, TLS certificate verification and existing security boundaries. Never expose credentials or customer information. Persistent mode must never silently fall back to demo data.
 - Changing environment variables, hosted databases, production or `main` requires explicit authorization. Committing, pushing or deploying also requires explicit authorization. Leave the separate Playwright automation repository untouched unless explicitly requested.
 - After each completed implementation phase, update the relevant sections of `docs/project-status.md`, `docs/production-roadmap.md`, `docs/qa-test-results.md` and the phase setup guide. Record implementation status, required configuration and migrations (including when none are needed), known limitations, verification, outstanding checks and next steps. Separate local results, hosted QA evidence and pending acceptance. Mark a test passed only after execution.
+
+### Shared agent workflow
+
+- These rules apply equally to Claude Code and OpenAI Codex. Change shared rules in this file only.
+- One agent modifies the working tree at a time. Before starting, check `git status` and the handover in `docs/project-status.md`. Leave another session's unfinished changes intact.
+- Every completed implementation phase requires documentation updates. Every handover in `docs/project-status.md` records the implementation status, Git revision (and whether changes are uncommitted), migration status, required configuration, completed checks, pending checks and the next step.
+- Record migration creation and hosted application separately. A SQL file in the repository, a commit or a deployment is no evidence that a hosted database has the migration. State the project, date and evidence when it is applied, otherwise write "hosted application unverified".
+- Never claim hosted verification without evidence from the owner or an executed hosted check.
+- QA and local environments capture email. Never configure them to send external email.

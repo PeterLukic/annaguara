@@ -17,7 +17,7 @@ const runtimeCodes = {
     "SASL_MECHANISM_NOT_SUPPORTED", "SASL_SIGNATURE_MISMATCH", "CHANNEL_BINDING_REQUIRED"],
 } satisfies Record<string, string[]>;
 
-function classify(error: unknown, depth = 0): {category: string; code: string} | undefined {
+export function classify(error: unknown, depth = 0): {category: string; code: string} | undefined {
   if (!(error instanceof Error)) return;
   // Connection wrappers and Node multi-address errors can hide the actionable cause.
   if (depth < 3) {

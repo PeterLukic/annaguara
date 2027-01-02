@@ -1,0 +1,31 @@
+{
+  "customer": {
+    "subjectPending": "We received your booking: {service}",
+    "subjectConfirmed": "Your booking is confirmed: {service}",
+    "greeting": "Hello,",
+    "introPending": "Thank you for your booking with AnnaGuara. We have saved your place and will review the booking. It is not confirmed yet.",
+    "introConfirmed": "Thank you for your booking with AnnaGuara. Your booking is confirmed.",
+    "policy": "Cancellation and refunds: {policy}",
+    "closing": "Keep the booking reference for any questions about your appointment.",
+    "notYou": "If you did not make this booking, please let us know using the contact details on our website."
+  },
+  "staff": {
+    "subject": "New booking: {service}, {date}",
+    "introPending": "A new booking is waiting for your confirmation.",
+    "introConfirmed": "A new booking was confirmed automatically.",
+    "customer": "Name: {name}",
+    "closing": "Contact details and actions are available in the administration under Reservations."
+  },
+  "details": {
+    "reference": "Booking reference: {reference}",
+    "service": "Service: {service}",
+    "date": "Date: {date}",
+    "time": "Time: {start}–{end} (Ljubljana)",
+    "participants": "Number of participants: {count}",
+    "children": "Number of children: {count}",
+    "free": "Price: free",
+    "appointment": "Price: {amount}, payable at the appointment",
+    "card": "Price: {amount}, paid by card"
+  },
+  "signature": "AnnaGuara"
+}

@@ -10,7 +10,7 @@ const modes = z.object({
 
 type AppEnvironment = z.infer<typeof modes>["APP_ENV"];
 
-type EmailTransport =
+export type EmailTransport =
   | {mode: "capture" | "test-sink"; sink: string; receiptKey?: string}
   | {mode: "live"; apiKey: string; from: string; to: string};
 

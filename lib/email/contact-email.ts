@@ -1,8 +1,12 @@
 import "server-only";
 
+import {randomUUID} from "node:crypto";
 import type {ServerEnvironment} from "@/lib/server/environment";
 import type {ContactFormInput} from "@/lib/validation/contact";
+import {sendWithResend, type EmailMessage} from "./transport";
 
+// Contact enquiries are sent immediately and never stored. The log and provider tags hold a random
+// reference, the outcome and the provider ID, which F3 can match to delivery events.
 export async function sendContactNotification(input: ContactFormInput, transport: ServerEnvironment["email"]) {
   const live = transport.mode === "live";
   const message = {
@@ -19,22 +23,22 @@ export async function sendContactNotification(input: ContactFormInput, transport
       "Message:",
       input.message,
     ].join("\n"),
-  };
+  } satisfies EmailMessage;
 
   // The capture belongs only to this request. A server-side test can inspect
   // the complete envelope without a shared mailbox or a second HTTP request.
   if (!live) return {ok: true, captured: message} as const;
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${transport.apiKey}`,
-      "Content-Type": "application/json",
-      "User-Agent": "AnnaGuara/1.0",
-    },
-    redirect: "error",
-    cache: "no-store",
-    body: JSON.stringify(message),
-  });
-  return {ok: response.ok} as const;
+  const contactId = randomUUID();
+  const result = await sendWithResend(transport, {
+    ...message, tags: [{name: "kind", value: "contact_request"}, {name: "contact_id", value: contactId}],
+  }, `contact-${contactId}`);
+  const accepted = result.outcome === "accepted";
+  console[accepted ? "info" : "error"](JSON.stringify({
+    event: "contact.email", contactId, outcome: result.outcome,
+    ...(accepted ? {providerId: result.providerId} : {code: result.code, status: result.status}),
+  }));
+  // Keep the published contract: a provider response maps to 502, a transport exception to 500.
+  if (!accepted && result.status === null) throw new Error("Contact transport unavailable");
+  return {ok: accepted} as const;
 }

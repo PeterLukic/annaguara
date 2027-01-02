@@ -51,6 +51,7 @@ In Vercel Project Settings → Environment Variables, select **Preview** and bra
 | `DATA_MODE` | `demo` |
 | `SERVICES_DATA_MODE`, `APPOINTMENTS_DATA_MODE`, `RESERVATIONS_DATA_MODE` | `supabase` for each |
 | `EMAIL_MODE` | Keep the existing isolated `capture` or configured `test-sink` |
+| `NOTIFICATIONS_DATABASE_URL`, `CRON_SECRET` | Phase F1 only. Bookings do not require them. See the [email setup](./transactional-email-setup.md) |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Existing URL and publishable key for annaguara-qa |
 | `BOOKING_DATABASE_URL` | `postgresql://annaguara_booking_guest.<PROJECT_REF>:<ENCODED_GUEST_PASSWORD>@<POOLER_HOST>:6543/postgres` |
 | `QA_CARD_DATABASE_URL` | `postgresql://annaguara_qa_card.<PROJECT_REF>:<ENCODED_SIMULATOR_PASSWORD>@<POOLER_HOST>:6543/postgres` |

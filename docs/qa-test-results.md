@@ -85,4 +85,37 @@ No hosted E3.3 migration, deployment or E2E run has been performed for this impl
 1. Reconcile Dashboard, Reservations, Payments, payment details and histories across both locales and screen sizes. Verify confirmed past-visit collection, reimbursement acknowledgement, refund-only seat retention and cancellation with refund. Compare database amounts, audit actors and gross/refunded/net/outstanding balances.
 2. Use two staff browsers for shared-to-last and last-to-shared closure changes, concurrent settlement, settings conflicts and interrupted responses. Verify the newest ledger before retrying and refresh a separate open tab. Exercise signed-out, disabled and unauthorized sessions against hosted Auth and the Data API.
 3. Check both method switches individually and together, free booking, QA simulator gating, both policy languages, blank fallback, historic snapshots and an open public review after a settings change.
-4. Preserve all four E1 fixtures and the existing D2/E2/E3 acceptance backlog. Full manual regression and external Playwright BDD are deferred until the remaining implementation phases finish. Phase F is the next implementation phase.
+4. Preserve all four E1 fixtures and the existing D2/E2/E3 acceptance backlog. Full manual regression and external Playwright BDD are deferred until the remaining implementation phases finish.
+
+## F1 local engineering verification
+
+Run on 2 January 2027 against the uncommitted F1 changes on `2daa059`. SQL checks used a disposable loopback PostgreSQL 18.1 cluster with local Supabase role, Auth and Storage stand-ins, every repository migration in order and the QA seeds. The suites called the real worker, transport, templates and route code. The provider was simulated. No email or external provider request was sent.
+
+| Executed check | Observed result |
+|---|---|
+| TypeScript, ESLint, production build | Passed. The build ran in an isolated source copy without environment files. The booking page and worker route traces include the database CA certificate. No worker or email code appears in the browser bundles. |
+| Migration | Stopped without changes when E3.3 was missing, then applied after it. Slots, reservations, payments, refunds and both histories were identical before and after, including the four E1 fixtures. They received no notices. |
+| Atomic creation | One booking created one customer and one Slovenian staff notice. A rollback, a stale quote and an oversized party left neither booking nor notice. A forced outbox failure rolled the booking back. |
+| Duplicates | A replay and five concurrent submissions of one intent gave one reservation and two notices. The last-seat loser created none. A repeated event key was refused. |
+| Booking without a worker | Bookings succeeded with no environment name, no mailer configuration, paused dispatch and a missing settings row. Staff confirmation and cancellation still worked. |
+| Concurrent workers and leases | Six workers captured the 25 due notices once each. An expired lease was reclaimed and the late worker could neither send nor finish. The reclaimed message stayed unchanged. |
+| Interruption and retries (simulated provider) | A crash after acceptance resent an identical request under the same key and produced one provider message. Lost responses, 429, 422, 503, key conflicts, rejected credentials and the 23-hour limit gave the documented states. |
+| Environment isolation | Mismatched workers were refused. Captures could not be requeued, relabelled or accepted. The named environment could not change. QA refused external addresses and production refused captured ones. QA and local configuration stayed offline with provider credentials present. |
+| Permissions | The mailer could execute exactly four functions and read no table. The booking login, anonymous, authenticated and service roles could execute none. Active staff read outcomes without content. Disabled and non-staff accounts read zero rows. |
+| Expiry and retention | Expired rows were cancelled and ten attempts ended in failure. Messages were cleared after 7 days and rows deleted after 90. |
+| Templates | Both languages have the same 23 messages and placeholders. All status, price, unit and quantity variants rendered completely and repeatably. Ljubljana time was correct across the March clock change. |
+| Worker route | The built app returned 405 for GET, 401 without the secret and 503 in demo mode. Configuration errors logged codes without credentials. |
+| Contact form | The capture receipt and the 200, 502 and 500 responses were unchanged. The live path, with a simulated provider, logged metadata only. |
+| Setup guide | Its SQL ran in order on a fresh copy of the local database and returned the documented values. |
+
+The start of the worker after a booking response was not exercised end to end locally, because the application only accepts the hosted Supabase pooler.
+
+## Pending F1 hosted acceptance
+
+None of these checks has run. Follow the [email setup](./transactional-email-setup.md) after review and authorization, and use fictional bookings.
+
+1. Verify the E3.3 migration, apply F1 and record both results with project, date and evidence. Confirm that the E1 fixtures have no notices.
+2. Before configuring the mailer, make one booking and confirm that it succeeds.
+3. Book in English and in Slovenian. Confirm two captured rows each, the language, the wording and that the worker started without a manual call.
+4. Call the worker with a correct and a wrong secret, and while paused. Check the logs for personal data.
+5. Ask the owner to approve the English and Slovenian wording.

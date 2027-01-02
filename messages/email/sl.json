@@ -1,0 +1,31 @@
+{
+  "customer": {
+    "subjectPending": "Prejeli smo vašo rezervacijo: {service}",
+    "subjectConfirmed": "Vaša rezervacija je potrjena: {service}",
+    "greeting": "Pozdravljeni,",
+    "introPending": "hvala za vašo rezervacijo pri AnnaGuara. Mesto smo shranili in rezervacijo bomo pregledali. Rezervacija še ni potrjena.",
+    "introConfirmed": "hvala za vašo rezervacijo pri AnnaGuara. Vaša rezervacija je potrjena.",
+    "policy": "Odpovedi in vračila: {policy}",
+    "closing": "Številko rezervacije shranite za morebitna vprašanja o terminu.",
+    "notYou": "Če te rezervacije niste oddali vi, nam to sporočite prek kontaktnih podatkov na naši spletni strani."
+  },
+  "staff": {
+    "subject": "Nova rezervacija: {service}, {date}",
+    "introPending": "Nova rezervacija čaka na vašo potrditev.",
+    "introConfirmed": "Nova rezervacija je bila samodejno potrjena.",
+    "customer": "Ime: {name}",
+    "closing": "Kontaktni podatki in dejanja so na voljo v administraciji pod Rezervacije."
+  },
+  "details": {
+    "reference": "Številka rezervacije: {reference}",
+    "service": "Storitev: {service}",
+    "date": "Datum: {date}",
+    "time": "Ura: {start}–{end} (Ljubljana)",
+    "participants": "Število udeležencev: {count}",
+    "children": "Število otrok: {count}",
+    "free": "Cena: brezplačno",
+    "appointment": "Cena: {amount}, plačilo ob obisku",
+    "card": "Cena: {amount}, plačano s kartico"
+  },
+  "signature": "AnnaGuara"
+}
