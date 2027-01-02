@@ -112,7 +112,7 @@ The start of the worker after a booking response was not exercised end to end lo
 
 ## F1.1 corrections and verification
 
-Run on 2 January 2027 against the uncommitted F1.1 changes on `a730765`. Each defect was first reproduced with the unmodified F1 code and schema. The checks used disposable loopback PostgreSQL 18.1 databases and simulated provider responses. No email was sent and no hosted system was contacted.
+Run on 2 January 2027 against the F1.1 changes on `a730765`, before they were committed as `578b25f`. A later review found four further defects. See [F1.2](#f12-corrections-and-verification). Each defect was first reproduced with the unmodified F1 code and schema. The checks used disposable loopback PostgreSQL 18.1 databases and simulated provider responses. No email was sent and no hosted system was contacted.
 
 | Finding | Original problem | Correction | Verification and actual result | Remaining limitation |
 |---|---|---|---|---|
@@ -136,12 +136,34 @@ Run on 2 January 2027 against the uncommitted F1.1 changes on `a730765`. Each de
 
 Not exercised: the automatic worker start after a real booking, hosted Supabase and Vercel, and a real provider. Full manual regression and Playwright BDD remain deferred.
 
+## F1.2 corrections and verification
+
+Run on 2 January 2027 against the uncommitted F1.2 changes on `578b25f`. Findings 2 to 4 were first reproduced with the unmodified code and the published checks. All checks used disposable loopback PostgreSQL 18.1 databases and simulated provider responses. No email was sent and no hosted system was contacted.
+
+| Finding | Original problem | Correction | Verification and actual result | Remaining limitation |
+|---|---|---|---|---|
+| F1.2-01 High · Unsafe rollout order | The guide enabled dispatch before the compatible build was deployed. Older deployments kept a working mailer login at their direct URLs and in the callback after a booking | One [rollout](./transactional-email-setup.md#roll-out-in-qa) for fresh and existing installations: pause, drain, close the old login, migrate, deploy, verify, resume. F1.2 uses the new login `annaguara_mailer_v2`. The rollback keeps dispatch paused and the queue intact | Passed. The SQL printed in the guides ran in order on two empty clusters, one per path. The real F1 and F1.1 workers could no longer read or change a notice, with an open session, a new session or the new variable. Bookings still queued two notices each | Not run on hosted QA. The Vercel steps were reviewed against its documentation only |
+| F1.2-02 Medium · Credential failure did not pause | With an older stored sender, every 401 or 403 counted as a refused sender. Dispatch continued against an invalid key. Resend's 400 `API key is invalid` ended notices as `failed` or `uncertain` | Only `invalid_from_address` and a 403 that names the stored sender's domain as unverified stay limited to one notice. An invalid key pauses in every documented form | Passed for six credential refusals, each with an old sender and unknown outcome, an old sender and settled outcome, and a valid sender. Twelve repeated pauses left message, key, deadline and attempt count unchanged. All recovered after the key was corrected. Both sender refusals affected one notice and did not pause | Resend separates these cases only by message text. If it changes the wording of an unverified domain, dispatch pauses and waits for the operator |
+| F1.2-03 Medium · Readiness checks | Both checks accepted replica-only triggers. The F1 check also accepted a trigger that calls another function and a mailer without schema USAGE. A missing E3.3 staff function was reported as `E1 incomplete` | Both compare complete trigger definitions and firing state. The [F1 check](../supabase/qa/check_email_outbox.sql) also covers all functions, owner rights, schema USAGE, each grant and unexpected access. Missing migrations, incomplete installations and permissions have separate results | Passed for 54 prepared states. For F1, each state also had a real booking and worker run. In 20 states notices were not created or not captured, and none of them was reported as `installed` | The check reads the catalog, not function bodies in full. Step 8 of the rollout adds a booking |
+| F1.2-04 Low · `Retry-After` weekday | `Foo, 01 Jan 2099 00:00:00 GMT` was accepted and cancelled a valid notice | The three HTTP-date forms accept only their own weekday names | Passed. Every weekday works in all three forms. Eight invalid names were ignored, and the notice was retried after one minute. Seconds, long delays and deadlines are unchanged | A valid weekday name that does not match its date is accepted |
+
+Documentation corrections: F1.1 is recorded as committed at `578b25f`. The guide now states that an expired lease token can still record a result until another worker takes over, and is rejected afterwards. Both cases were verified.
+
+| Further check | Actual result |
+|---|---|
+| TypeScript, ESLint, production build | Passed. The build and type check used an isolated copy without environment files. No worker or email code appears in the browser bundles |
+| F1 and F1.1 regression | The 31 F1 checks and 20 F1.1 checks passed with the new login. They cover all seven original findings, QA capture without credentials, offline QA with credentials present and the upgrade of existing rows |
+| Drain | A worker authorized before the pause recorded its result. It could not claim or authorize anything new |
+| E1 fixtures | Reservations, payments, refunds and histories were unchanged on both rollout paths and received no notices |
+
+Not exercised: hosted Supabase, the pooler, Vercel, the automatic worker start after a hosted booking and a real provider.
+
 ## Pending F1 hosted acceptance
 
 None of these checks has run. Follow the [email setup](./transactional-email-setup.md) after review and authorization, and use fictional bookings.
 
-1. Run the E3.3 check, apply F1 and F1.1, run the F1 check and record every result with project, date and evidence. Confirm that the E1 fixtures have no notices.
-2. Before configuring the mailer, make one booking and confirm that it succeeds. Confirm that QA has no Resend settings.
+1. Complete the nine [rollout steps](./transactional-email-setup.md#roll-out-in-qa) in order and record every result with project, date and evidence. Confirm that the E1 fixtures have no notices and that QA has no Resend settings.
+2. Call the worker on the direct URL of an older deployment. Confirm 503 or 404. Make a booking there and confirm that the F1.2 worker captures its notices.
 3. Book in English and in Slovenian. Confirm two captured rows each, the language, the wording and that the worker started without a manual call.
 4. Call the worker with a correct and a wrong secret. Pause with `dispatch_enabled`, make a booking and confirm that its notices stay queued. Check the logs for personal data.
 5. Ask the owner to approve the English and Slovenian wording.

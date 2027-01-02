@@ -14,10 +14,14 @@ const claimed = z.object({
 export type ClaimedNotification = z.infer<typeof claimed>;
 export type Outcome = "captured" | "stale_sender" | DeliveryResult["outcome"];
 
+// Builds before F1.2 accept only "annaguara_mailer", which has no access to the queue. Use a new login name
+// whenever older deployments must not run the worker, because their URLs and variables stay active.
+const mailerLogin = "annaguara_mailer_v2";
+
 export function notificationDatabase() {
   const project = supabaseProject();
   if (!project) throw new Error("Notification database unavailable");
-  return databasePool(poolUrl(process.env.NOTIFICATIONS_DATABASE_URL, "annaguara_mailer", project));
+  return databasePool(poolUrl(process.env.NOTIFICATIONS_DATABASE_URL, mailerLogin, project));
 }
 
 export function notificationStore(sql: Database, environment: ServerEnvironment["appEnv"]) {

@@ -3,7 +3,7 @@ import "server-only";
 import {randomUUID} from "node:crypto";
 import postgres from "postgres";
 import {renderNotification} from "@/lib/email/templates";
-import {sendWithResend, type DeliveryResult, type EmailMessage} from "@/lib/email/transport";
+import {senderRefusals, sendWithResend, type DeliveryResult, type EmailMessage} from "@/lib/email/transport";
 import {reservationsDataMode} from "@/lib/reservations/config";
 import {classify} from "@/lib/reservations/diagnostics";
 import {getServerEnvironment, type EmailTransport} from "@/lib/server/environment";
@@ -53,8 +53,9 @@ async function deliver(store: NotificationStore, transport: EmailTransport, job:
 
   const result: DeliveryResult = await sendWithResend(transport, stored, job.idempotency_key);
   if (result.outcome === "accepted") return store.finish(job, "accepted", {providerId: result.providerId});
-  // A refusal of a replaced sender says nothing about the current configuration, so it must not pause the queue.
-  const outcome = result.outcome === "blocked" && stored.from !== transport.from ? "stale_sender" : result.outcome;
+  // A replaced sender was refused, which says nothing about the current one. A refused credential always pauses the queue.
+  const staleSender = result.outcome === "blocked" && senderRefusals.includes(result.code) && stored.from !== transport.from;
+  const outcome = staleSender ? "stale_sender" : result.outcome;
   return store.finish(job, outcome, {code: result.code, retryAfter: result.retryAfter});
 }
 

@@ -8,7 +8,7 @@ The application branch `qa` feeds the QA Vercel Preview. Use the branch deployme
 | `DATA_MODE` | `demo` (default) | `demo` | `demo` in this release |
 | `SERVICES_DATA_MODE` | `demo` (default) | `supabase` after the Phase C migrations and seed | `demo` pending release approval |
 | `APPOINTMENTS_DATA_MODE`, `RESERVATIONS_DATA_MODE` | `demo` (default) | `supabase` after the D2 and E2 setup | `demo` pending release approval |
-| `NOTIFICATIONS_DATABASE_URL`, `CRON_SECRET` | Unset | After the F1 and F1.1 migrations, per the [email setup](./transactional-email-setup.md) | Unset pending release approval |
+| `NOTIFICATIONS_DATABASE_URL`, `CRON_SECRET` | Unset | In step 7 of the [email rollout](./transactional-email-setup.md#roll-out-in-qa), with the login `annaguara_mailer_v2` | Unset pending release approval |
 | `EMAIL_MODE` | `capture` (default) | `capture` | `live` for explicitly enabled contact delivery |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | `https://annaguara-git-qa-kjc8.vercel.app` | Approved canonical HTTPS origin |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Local or approved QA project when exercising staff login | Existing public URL and publishable key of `annaguara-qa` | Separate production project if/when staff auth is approved |
@@ -47,7 +47,7 @@ Import `createHmac` from `node:crypto` in the runner. Use trimmed fixture fields
 
 ### Rollback
 
-Disable access to a faulty QA Preview or redeploy the last known **capture-safe** QA revision. A pre-isolation revision can send mail when it has credentials. Keep all provider credentials out of Preview regardless of revision. For production, restore the previous approved contact deployment with its own scoped configuration. For staff auth regressions, keep admin access closed and follow the recovery instructions in the Supabase guide.
+Disable access to a faulty QA Preview or redeploy the last known **capture-safe** QA revision. A pre-isolation revision can send mail when it has credentials. Keep all provider credentials out of Preview regardless of revision. Older deployments stay reachable at their direct URLs with their original variables. For booking notices, follow the [email rollback](./transactional-email-setup.md#pause-and-roll-back). For production, restore the previous approved contact deployment with its own scoped configuration. For staff auth regressions, keep admin access closed and follow the recovery instructions in the Supabase guide.
 
 ### Copy awaiting owner review
 

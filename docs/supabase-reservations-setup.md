@@ -88,7 +88,7 @@ QA deployment `7f6fee5` uses the existing E1 migrations and configuration. E3.1 
 
 **Hosted application: unverified.** The migration is in the repository and the E3.3 code is on `origin/qa`. Without the migration, a deployed E3.3 build cannot show the staff dashboard or perform staff transitions. Run the check in step 1 and record the result.
 
-1. In Supabase, select **annaguara-qa** and run this read-only check. It works before and after the migration, because it tests privileges only on functions that exist.
+1. In Supabase, select **annaguara-qa** and run this read-only check. It works before and after the migration, because it tests privileges only on functions that exist. It also compares the complete trigger definition and whether the trigger fires for ordinary writes.
 
    ```sql
    with found as (
@@ -97,24 +97,29 @@ QA deployment `7f6fee5` uses the existing E1 migrations and configuration. E3.1 
        to_regprocedure('public.staff_payment_totals()') as totals,
        to_regprocedure('annaguara_booking.apply_default_policies()') as defaults,
        (select count(*) from pg_proc where pronamespace=to_regnamespace('public') and proname='manage_reservation') as versions,
-       exists(select 1 from pg_trigger where tgrelid=to_regclass('public.payment_settings')
-              and tgname='booking_policy_defaults' and tgenabled <> 'D') as policy_trigger
+       (select oid from pg_trigger where tgrelid=to_regclass('public.payment_settings')
+          and tgname='booking_policy_defaults' and not tgisinternal) as policy_trigger
    ), checked as (
-     select *, has_function_privilege('authenticated',staff_rpc,'execute')
+     select *, totals is not null or defaults is not null or policy_trigger is not null as e33_started,
+       pg_get_triggerdef(policy_trigger) = 'CREATE TRIGGER booking_policy_defaults BEFORE INSERT OR UPDATE OF policy_en, policy_sl'
+         || ' ON public.payment_settings FOR EACH ROW EXECUTE FUNCTION annaguara_booking.apply_default_policies()' as trigger_correct,
+       -- O and A fire for ordinary writes. R fires only on a replica and D never.
+       (select tgenabled in ('O','A') from pg_trigger where oid=policy_trigger) as trigger_active,
+       has_function_privilege('authenticated',staff_rpc,'execute')
          and has_function_privilege('authenticated',totals,'execute') as staff_access,
        has_function_privilege('anon',staff_rpc,'execute') or has_function_privilege('anon',totals,'execute') as anonymous_access
      from found
    )
    select case
-       when to_regclass('public.reservations') is null or to_regclass('public.payment_settings') is null or versions=0
-         then 'E1 incomplete'
-       when e1_rpc is not null and versions=1 and totals is null and defaults is null and not policy_trigger
-         then 'migration missing'
-       when staff_rpc is null or versions > 1 then 'wrong RPC signature'
-       when totals is null or defaults is null or not policy_trigger then 'incomplete schema'
+       when to_regclass('public.reservations') is null or to_regclass('public.payment_settings') is null
+         or (versions=0 and not e33_started) then 'E1 incomplete'
+       when e1_rpc is not null and versions=1 and not e33_started then 'migration missing'
+       when versions > 0 and (staff_rpc is null or versions > 1) then 'wrong RPC signature'
+       when staff_rpc is null or totals is null or defaults is null or trigger_correct is not true then 'incomplete schema'
+       when trigger_active is not true then 'trigger inactive'
        when staff_access is not true or anonymous_access is not false then 'wrong privileges'
        else 'installed' end as result,
-     staff_rpc, e1_rpc, versions, totals, defaults, policy_trigger, staff_access, anonymous_access
+     staff_rpc, e1_rpc, versions, totals, defaults, trigger_correct, trigger_active, staff_access, anonymous_access
    from checked;
    ```
 
@@ -126,8 +131,9 @@ QA deployment `7f6fee5` uses the existing E1 migrations and configuration. E3.1 
    | `installed` | Do not run the migration again |
    | `wrong privileges` | The migration is applied, so do not run it again. Review who changed the grants, then run the repair below |
    | `wrong RPC signature` | Another or a second `manage_reservation` exists. Stop and compare the listed signatures with the migration. Do not run it again |
-   | `incomplete schema` | Part of E3.3 is missing. Stop and compare the empty columns with the migration. Do not run it again |
-   | `E1 incomplete` | Check the project, then finish E1 through `20261230000300` |
+   | `incomplete schema` | Part of E3.3 is missing, such as a staff function, or `trigger_correct` is not true. Stop and compare the empty or false columns with the migration. Do not run it again |
+   | `trigger inactive` | The policy trigger is disabled or fires only on a replica. Find out who changed it, then run `alter table public.payment_settings enable trigger booking_policy_defaults` and repeat the check |
+   | `E1 incomplete` | No E3.3 object exists and E1 is not complete. Check the project, then finish E1 through `20261230000300` |
 
    ```sql
    begin;

@@ -18,12 +18,16 @@ export type DeliveryResult =
 
 // Resend refuses these until an operator corrects the key, sender or domain.
 const blockedCodes = ["missing_api_key", "restricted_api_key", "invalid_api_key", "invalid_from_address", "invalid_access"];
+// The only refusals that concern the sender of one message. Any other blocked result may affect every message.
+export const senderRefusals = ["invalid_from_address", "sender_domain_unverified"];
 
+const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const shortWeekday = weekdays.map(day => day.slice(0, 3)).join("|");
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // The preferred HTTP-date form and the two obsolete forms that recipients must accept (RFC 9110).
-const httpDate = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) GMT$/;
-const rfc850Date = /^[A-Z][a-z]{5,8}, (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/;
-const asctimeDate = /^[A-Z][a-z]{2} ([A-Z][a-z]{2}) ([ \d]\d) (\d{2}:\d{2}:\d{2}) (\d{4})$/;
+const httpDate = new RegExp(`^(?:${shortWeekday}), (\\d{2}) ([A-Z][a-z]{2}) (\\d{4}) (\\d{2}:\\d{2}:\\d{2}) GMT$`);
+const rfc850Date = new RegExp(`^(?:${weekdays.join("|")}), (\\d{2})-([A-Z][a-z]{2})-(\\d{2}) (\\d{2}:\\d{2}:\\d{2}) GMT$`);
+const asctimeDate = new RegExp(`^(?:${shortWeekday}) ([A-Z][a-z]{2}) ([ \\d]\\d) (\\d{2}:\\d{2}:\\d{2}) (\\d{4})$`);
 
 function parseHttpDate(value: string, now: number) {
   const asctime = asctimeDate.exec(value);
@@ -56,6 +60,18 @@ function retryDelay(header: string | null) {
 }
 
 const safeCode = (value: unknown) => typeof value === "string" && /^[a-z0-9_]{1,60}$/.test(value) ? value : null;
+
+// Resend reports an invalid key and an unverified sending domain as a plain validation_error. Only the text
+// tells them apart. Unrecognized text keeps the original code, so a 401 or 403 then pauses dispatch.
+function refusalCode(status: number, name: unknown, text: unknown, from: string) {
+  const code = safeCode(name);
+  if (code !== "validation_error" || typeof text !== "string") return code;
+  if (/^API key is invalid\b/i.test(text)) return "invalid_api_key";
+  const sender = /@([^@\s>]+)>?$/.exec(from.trim())?.[1].toLowerCase();
+  const unverified = /^The \W?([a-z0-9.-]+)\W? domain is not verified\b/i.exec(text)?.[1].toLowerCase();
+  const testDomain = sender === "resend.dev" && /^You can only send testing emails\b/i.test(text);
+  return status === 403 && sender && (unverified === sender || testDomain) ? "sender_domain_unverified" : code;
+}
 
 function classify(status: number, name: string | null, retryAfter: number | null): DeliveryResult {
   const code = name ?? `http_${status}`;
@@ -102,5 +118,5 @@ export async function sendWithResend(transport: EmailTransport, message: EmailMe
       ? {outcome: "accepted", providerId: id}
       : {outcome: "unknown", code: "invalid_provider_response", status: response.status, retryAfter};
   }
-  return classify(response.status, safeCode(field("name")), retryAfter);
+  return classify(response.status, refusalCode(response.status, field("name"), field("message"), message.from), retryAfter);
 }
