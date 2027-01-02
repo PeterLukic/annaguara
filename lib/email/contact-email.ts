@@ -38,7 +38,9 @@ export async function sendContactNotification(input: ContactFormInput, transport
     event: "contact.email", contactId, outcome: result.outcome,
     ...(accepted ? {providerId: result.providerId} : {code: result.code, status: result.status}),
   }));
-  // Keep the published contract: a provider response maps to 502, a transport exception to 500.
-  if (!accepted && result.status === null) throw new Error("Contact transport unavailable");
-  return {ok: accepted} as const;
+  if (accepted) return {ok: true} as const;
+  // Keep the published contract: a transport exception maps to 500, a refusal to 502 and any 2xx to
+  // success. Reporting an unreadable 2xx as an error would invite a duplicate enquiry.
+  if (result.status === null) throw new Error("Contact transport unavailable");
+  return {ok: result.status < 300} as const;
 }

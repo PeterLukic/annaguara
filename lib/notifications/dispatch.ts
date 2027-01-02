@@ -47,14 +47,15 @@ async function deliver(store: NotificationStore, transport: EmailTransport, job:
     if (sqlState(error) === "23514") return store.finish(job, "failed", {code: "message_refused"});
     throw error;
   }
-  // Another worker owns the notification now.
-  if (!stored) return "lease_lost";
+  // The lease or a deadline ended first.
+  if (!stored) return "withheld";
   if (transport.mode !== "live") return store.finish(job, "captured");
 
-  const result: DeliveryResult = await sendWithResend(transport, stored, `notification-${job.id}`);
-  return result.outcome === "accepted"
-    ? store.finish(job, "accepted", {providerId: result.providerId})
-    : store.finish(job, result.outcome, {code: result.code, retryAfter: result.retryAfter});
+  const result: DeliveryResult = await sendWithResend(transport, stored, job.idempotency_key);
+  if (result.outcome === "accepted") return store.finish(job, "accepted", {providerId: result.providerId});
+  // A refusal of a replaced sender says nothing about the current configuration, so it must not pause the queue.
+  const outcome = result.outcome === "blocked" && stored.from !== transport.from ? "stale_sender" : result.outcome;
+  return store.finish(job, outcome, {code: result.code, retryAfter: result.retryAfter});
 }
 
 // Any scheduler can call this repeatedly. The database decides what is due and who owns it.

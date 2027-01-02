@@ -13,11 +13,47 @@ export type EmailMessage = {
 };
 
 export type DeliveryResult =
-  | {outcome: "accepted"; providerId: string | null}
+  | {outcome: "accepted"; providerId: string}
   | {outcome: "retry" | "failed" | "unknown" | "unresolved" | "blocked"; code: string; status: number | null; retryAfter: number | null};
 
 // Resend refuses these until an operator corrects the key, sender or domain.
 const blockedCodes = ["missing_api_key", "restricted_api_key", "invalid_api_key", "invalid_from_address", "invalid_access"];
+
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// The preferred HTTP-date form and the two obsolete forms that recipients must accept (RFC 9110).
+const httpDate = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}:\d{2}:\d{2}) GMT$/;
+const rfc850Date = /^[A-Z][a-z]{5,8}, (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/;
+const asctimeDate = /^[A-Z][a-z]{2} ([A-Z][a-z]{2}) ([ \d]\d) (\d{2}:\d{2}:\d{2}) (\d{4})$/;
+
+function parseHttpDate(value: string, now: number) {
+  const asctime = asctimeDate.exec(value);
+  const match = asctime ? [value, asctime[2], asctime[1], asctime[4], asctime[3]] : httpDate.exec(value) ?? rfc850Date.exec(value);
+  if (!match) return null;
+  const [, dayText, monthText, yearText, timeText] = match;
+  let year = Number(yearText);
+  if (yearText.length === 2) {
+    // A two-digit year more than 50 years ahead belongs to the past century.
+    const current = new Date(now).getUTCFullYear();
+    year += current - current % 100;
+    if (year > current + 50) year -= 100;
+  }
+  const day = Number(dayText);
+  const month = months.indexOf(monthText);
+  const [hour, minute, second] = timeText.split(":").map(Number);
+  if (month < 0 || hour > 23 || minute > 59 || second > 60) return null;
+  const date = new Date(Date.UTC(year, month, day, hour, minute, second));
+  return new Date(Date.UTC(year, month, day)).getUTCDate() === day ? date.getTime() : null;
+}
+
+// Seconds until the provider allows a retry, rounded up. Malformed and past values give null.
+// The maximum is PostgreSQL's integer limit, far beyond any notification's deadline.
+function retryDelay(header: string | null) {
+  if (!header) return null;
+  const now = Date.now();
+  const at = /^\d+$/.test(header) ? now + Number(header) * 1000 : parseHttpDate(header, now);
+  const seconds = at === null ? 0 : Math.ceil((at - now) / 1000);
+  return seconds > 0 ? Math.min(seconds, 2_147_483_647) : null;
+}
 
 const safeCode = (value: unknown) => typeof value === "string" && /^[a-z0-9_]{1,60}$/.test(value) ? value : null;
 
@@ -58,10 +94,13 @@ export async function sendWithResend(transport: EmailTransport, message: EmailMe
   }
   const body: unknown = await response.json().catch(() => null);
   const field = (name: string) => body && typeof body === "object" ? (body as Record<string, unknown>)[name] : null;
+  const retryAfter = retryDelay(response.headers.get("retry-after"));
   if (response.ok) {
     const id = field("id");
-    return {outcome: "accepted", providerId: typeof id === "string" && id.length > 0 && id.length <= 200 ? id : null};
+    // Without the message ID there is no proof of acceptance and nothing to match delivery events to.
+    return typeof id === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(id)
+      ? {outcome: "accepted", providerId: id}
+      : {outcome: "unknown", code: "invalid_provider_response", status: response.status, retryAfter};
   }
-  const seconds = Number(response.headers.get("retry-after"));
-  return classify(response.status, safeCode(field("name")), Number.isFinite(seconds) && seconds > 0 ? Math.min(Math.ceil(seconds), 86400) : null);
+  return classify(response.status, safeCode(field("name")), retryAfter);
 }

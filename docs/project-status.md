@@ -4,14 +4,15 @@
 
 | Item | State |
 |---|---|
-| Phase | F1 transactional email infrastructure, implemented and locally verified. Ready for independent Codex review |
-| Git | Branch `qa`, uncommitted changes on top of `2daa059`. Nothing pushed or deployed |
-| Migrations created | `20270102000100_email_outbox.sql`, which requires `20270101000100_payment_management.sql` |
-| Migrations applied to hosted QA | `20270102000100`: no. `20270101000100`: unverified |
-| Configuration needed for hosted F1 | Mailer login, database environment name, `NOTIFICATIONS_DATABASE_URL`, `CRON_SECRET`. None set yet. [Steps](./transactional-email-setup.md) |
-| Completed checks | TypeScript, ESLint, production build, disposable PostgreSQL 18 and simulated provider. [Evidence](./qa-test-results.md#f1-local-engineering-verification) |
-| Pending checks | [Hosted F1 acceptance](./qa-test-results.md#pending-f1-hosted-acceptance) and all earlier hosted acceptance below |
-| Next step | Review F1, then verify the E3.3 migration on hosted QA. Start F2 after the review |
+| Phase | F1.1 email reliability and configuration corrections, implemented and locally verified. Ready for independent Codex re-review |
+| Git | F1 is committed as `a730765` and pushed to `origin/qa`. F1.1 is uncommitted on top of it. No F1.1 change is pushed or deployed |
+| Review | Codex reviewed `a730765` and required changes for seven findings. All seven are corrected. [Resolution](./qa-test-results.md#f11-corrections-and-verification) |
+| Migrations created | `20270102000100_email_outbox.sql` (committed), then `20270102000200_email_outbox_corrections.sql` (uncommitted). Both follow `20270101000100_payment_management.sql` |
+| Migrations applied to hosted QA | `20270101000100`: unverified. `20270102000100`: no evidence. `20270102000200`: no |
+| Hosted acceptance | F1 and F1.1: not started. Earlier phases: open, see below |
+| Configuration needed for hosted F1 | Mailer login, database environment name, `NOTIFICATIONS_DATABASE_URL`, `CRON_SECRET`. No evidence that any is set. QA needs no Resend settings. [Steps](./transactional-email-setup.md) |
+| Completed checks | TypeScript, ESLint, production build, disposable PostgreSQL 18, simulated provider and the documented SQL. [Evidence](./qa-test-results.md#f11-corrections-and-verification) |
+| Next step | Codex re-reviews F1.1. After commit and authorization, run the [E3.3 check](./supabase-reservations-setup.md#e33-payment-management) on hosted QA, then apply F1 and F1.1 together and deploy the F1.1 build. Start F2 after the re-review |
 | Housekeeping | The tracked file `ds` is an accidental diff output. The owner asked to keep it for now |
 
 ## Phases
@@ -24,7 +25,7 @@
 | E3.1 · Admin reads | Deployed to QA in `7f6fee5`. The owner verified persistent individual reservation and payment details (€59, pending reservation, unpaid payment), dashboard reservations and statistics, and Group meditation calendar occupancy (10 of 12 across two pending reservations, two remaining). | Full dashboard reconciliation, remaining capacity boundaries, hosted authorization and other [acceptance checks](./qa-test-results.md#hosted-e31-checklist) remain open. |
 | E3.2 · Staff transitions | Dashboard confirmation and reservation closure shipped in `2c640bf` on the QA branch. The E3.3 migration adds the reviewed shared/last-party check. | [Hosted transition acceptance](./qa-test-results.md#pending-e32-hosted-acceptance) remains open. |
 | E3.3 · Payment management | Implemented and pushed to `origin/qa` in `2daa059`. Staff can collect on site, record full refunds and edit versioned bilingual booking settings. Dashboard and Payments show lifetime gross receipts, refunds, net receipts and outstanding amounts. | Hosted application of the [incremental migration](./supabase-reservations-setup.md#e33-payment-management) is unverified. The pushed build needs it for the dashboard and staff transitions. [Local evidence and pending acceptance](./qa-test-results.md#e33-local-engineering-verification) |
-| F1 · Email infrastructure | Implemented locally, uncommitted. New persistent bookings queue separate customer and administrator notices in the booking transaction. QA captures them. | Codex review, commit, migration, configuration and [hosted acceptance](./qa-test-results.md#pending-f1-hosted-acceptance). |
+| F1 · Email infrastructure | Committed in `a730765`. New persistent bookings queue separate customer and administrator notices in the booking transaction. QA captures them. F1.1 corrections are implemented locally, uncommitted. | Codex re-review, commit, both migrations, configuration and [hosted acceptance](./qa-test-results.md#pending-f1-hosted-acceptance). |
 
 E3.1 uses the existing `RESERVATIONS_DATA_MODE` switch and requires no new database or deployment configuration. Public booking continues to use its existing TLS-verified connection. Only protected admin pages receive the staff read model. Admin views reload current records on a fresh request. The ledger reads pages by reservation UUID and assembles the staff list on the server. Open pages have no live subscription.
 

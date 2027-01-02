@@ -2,24 +2,25 @@ import "server-only";
 
 import {z} from "zod";
 
-const modes = z.object({
+const deploymentModes = z.object({
   APP_ENV: z.enum(["local", "qa", "production"]).default("local"),
   DATA_MODE: z.enum(["demo", "supabase"]).default("demo"),
-  EMAIL_MODE: z.enum(["capture", "test-sink", "live"]).default("capture"),
 });
+const emailMode = z.enum(["capture", "test-sink", "live"]).default("capture");
 
-type AppEnvironment = z.infer<typeof modes>["APP_ENV"];
+type AppEnvironment = z.infer<typeof deploymentModes>["APP_ENV"];
 
 export type EmailTransport =
   | {mode: "capture" | "test-sink"; sink: string; receiptKey?: string}
   | {mode: "live"; apiKey: string; from: string; to: string};
 
-export type ServerEnvironment = {
+type Deployment = {
   appEnv: AppEnvironment;
   dataMode: "demo";
   vercelHosted: boolean;
-  email: EmailTransport;
 };
+
+export type ServerEnvironment = Deployment & {email: EmailTransport};
 
 function matchesDeployment(env: NodeJS.ProcessEnv, appEnv: AppEnvironment) {
   const {VERCEL, VERCEL_ENV, VERCEL_TARGET_ENV, VERCEL_GIT_COMMIT_REF} = env;
@@ -36,16 +37,25 @@ function matchesDeployment(env: NodeJS.ProcessEnv, appEnv: AppEnvironment) {
   }
 }
 
-// Resolve on the server for each write. Invalid configurations never yield a transport.
-export function getServerEnvironment(env: NodeJS.ProcessEnv = process.env): ServerEnvironment | null {
-  const parsed = modes.safeParse(env);
+// Validates the deployment alone. Bookings use this, so email settings cannot stop them.
+export function getDeployment(env: NodeJS.ProcessEnv = process.env): Deployment | null {
+  const parsed = deploymentModes.safeParse(env);
   if (!parsed.success) return null;
-  const {APP_ENV: appEnv, DATA_MODE: dataMode, EMAIL_MODE: mode} = parsed.data;
+  const {APP_ENV: appEnv, DATA_MODE: dataMode} = parsed.data;
   if (dataMode !== "demo" || !matchesDeployment(env, appEnv)) return null;
 
   const vercelHosted = env.VERCEL_ENV === "preview" || env.VERCEL_ENV === "production";
-  if (vercelHosted && (!env.APP_ENV || !env.DATA_MODE || !env.EMAIL_MODE)) return null;
-  const base = {appEnv, dataMode, vercelHosted} as const;
+  if (vercelHosted && (!env.APP_ENV || !env.DATA_MODE)) return null;
+  return {appEnv, dataMode, vercelHosted};
+}
+
+// Resolve on the server for each email. Invalid configurations never yield a transport.
+export function getServerEnvironment(env: NodeJS.ProcessEnv = process.env): ServerEnvironment | null {
+  const base = getDeployment(env);
+  const parsed = emailMode.safeParse(env.EMAIL_MODE);
+  if (!base || !parsed.success || (base.vercelHosted && !env.EMAIL_MODE)) return null;
+  const {appEnv} = base;
+  const mode = parsed.data;
 
   if (appEnv === "production") {
     const apiKey = env.RESEND_API_KEY?.trim();

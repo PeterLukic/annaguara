@@ -86,17 +86,58 @@ QA deployment `7f6fee5` uses the existing E1 migrations and configuration. E3.1 
 
 ## E3.3 payment management
 
-**Hosted application: unverified.** The migration is in the repository and the E3.3 code is on `origin/qa`. Without the migration, a deployed E3.3 build cannot show the staff dashboard or perform staff transitions. Run the query in step 2 and record the result.
+**Hosted application: unverified.** The migration is in the repository and the E3.3 code is on `origin/qa`. Without the migration, a deployed E3.3 build cannot show the staff dashboard or perform staff transitions. Run the check in step 1 and record the result.
 
-1. In Supabase, select **annaguara-qa** and confirm that E1 through `20261230000300` is installed. On an existing E1 database, run only [20270101000100_payment_management.sql](../supabase/migrations/20270101000100_payment_management.sql) in full in SQL Editor. Record the migration version in the project's migration tracking. No seed import is needed.
-2. Verify the following read-only query returns true in all four columns. The migration installs the grants. Keep the existing RLS policies and exposed schemas.
+1. In Supabase, select **annaguara-qa** and run this read-only check. It works before and after the migration, because it tests privileges only on functions that exist.
 
    ```sql
-   select to_regprocedure('public.manage_reservation(uuid,text,bigint,text)') is null as old_signature_removed,
-     has_function_privilege('authenticated','public.manage_reservation(uuid,text,bigint,text,boolean)','execute') as staff_rpc,
-     not has_function_privilege('anon','public.manage_reservation(uuid,text,bigint,text,boolean)','execute') as anonymous_blocked,
-     has_function_privilege('authenticated','public.staff_payment_totals()','execute') as staff_totals;
+   with found as (
+     select to_regprocedure('public.manage_reservation(uuid,text,bigint,text,boolean)') as staff_rpc,
+       to_regprocedure('public.manage_reservation(uuid,text,bigint,text)') as e1_rpc,
+       to_regprocedure('public.staff_payment_totals()') as totals,
+       to_regprocedure('annaguara_booking.apply_default_policies()') as defaults,
+       (select count(*) from pg_proc where pronamespace=to_regnamespace('public') and proname='manage_reservation') as versions,
+       exists(select 1 from pg_trigger where tgrelid=to_regclass('public.payment_settings')
+              and tgname='booking_policy_defaults' and tgenabled <> 'D') as policy_trigger
+   ), checked as (
+     select *, has_function_privilege('authenticated',staff_rpc,'execute')
+         and has_function_privilege('authenticated',totals,'execute') as staff_access,
+       has_function_privilege('anon',staff_rpc,'execute') or has_function_privilege('anon',totals,'execute') as anonymous_access
+     from found
+   )
+   select case
+       when to_regclass('public.reservations') is null or to_regclass('public.payment_settings') is null or versions=0
+         then 'E1 incomplete'
+       when e1_rpc is not null and versions=1 and totals is null and defaults is null and not policy_trigger
+         then 'migration missing'
+       when staff_rpc is null or versions > 1 then 'wrong RPC signature'
+       when totals is null or defaults is null or not policy_trigger then 'incomplete schema'
+       when staff_access is not true or anonymous_access is not false then 'wrong privileges'
+       else 'installed' end as result,
+     staff_rpc, e1_rpc, versions, totals, defaults, policy_trigger, staff_access, anonymous_access
+   from checked;
    ```
+
+2. Act on `result` and record it with the project and date.
+
+   | Result | Action |
+   |---|---|
+   | `migration missing` | When authorized, run only [20270101000100_payment_management.sql](../supabase/migrations/20270101000100_payment_management.sql) once, in full, in the SQL Editor. Record the version, then repeat the check. No seed import is needed |
+   | `installed` | Do not run the migration again |
+   | `wrong privileges` | The migration is applied, so do not run it again. Review who changed the grants, then run the repair below |
+   | `wrong RPC signature` | Another or a second `manage_reservation` exists. Stop and compare the listed signatures with the migration. Do not run it again |
+   | `incomplete schema` | Part of E3.3 is missing. Stop and compare the empty columns with the migration. Do not run it again |
+   | `E1 incomplete` | Check the project, then finish E1 through `20261230000300` |
+
+   ```sql
+   begin;
+   revoke all on function public.manage_reservation(uuid,text,bigint,text,boolean), public.staff_payment_totals()
+     from public, anon, authenticated, service_role;
+   grant execute on function public.manage_reservation(uuid,text,bigint,text,boolean), public.staff_payment_totals() to authenticated;
+   commit;
+   ```
+
+   Keep the existing RLS policies and exposed schemas.
 
 3. Use the matching QA application build and reload open staff pages. The RPC signature change requires a coordinated rollout. Earlier builds cannot issue staff transitions against the new schema. No environment changes are required. Retain the existing Supabase reservation, appointment and service modes, staff Auth configuration, verified booking TLS and branch-scoped simulator configuration. [Existing QA variables and grants](./supabase-public-booking-setup.md#2-configure-vercel-preview-for-branch-qa)
 

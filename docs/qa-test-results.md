@@ -89,7 +89,7 @@ No hosted E3.3 migration, deployment or E2E run has been performed for this impl
 
 ## F1 local engineering verification
 
-Run on 2 January 2027 against the uncommitted F1 changes on `2daa059`. SQL checks used a disposable loopback PostgreSQL 18.1 cluster with local Supabase role, Auth and Storage stand-ins, every repository migration in order and the QA seeds. The suites called the real worker, transport, templates and route code. The provider was simulated. No email or external provider request was sent.
+Run on 2 January 2027 against the F1 changes on `2daa059`, before they were committed as `a730765`. An independent review of that commit later found seven defects that these checks had missed. See [F1.1](#f11-corrections-and-verification). SQL checks used a disposable loopback PostgreSQL 18.1 cluster with local Supabase role, Auth and Storage stand-ins, every repository migration in order and the QA seeds. The suites called the real worker, transport, templates and route code. The provider was simulated. No email or external provider request was sent.
 
 | Executed check | Observed result |
 |---|---|
@@ -98,7 +98,7 @@ Run on 2 January 2027 against the uncommitted F1 changes on `2daa059`. SQL check
 | Atomic creation | One booking created one customer and one Slovenian staff notice. A rollback, a stale quote and an oversized party left neither booking nor notice. A forced outbox failure rolled the booking back. |
 | Duplicates | A replay and five concurrent submissions of one intent gave one reservation and two notices. The last-seat loser created none. A repeated event key was refused. |
 | Booking without a worker | Bookings succeeded with no environment name, no mailer configuration, paused dispatch and a missing settings row. Staff confirmation and cancellation still worked. |
-| Concurrent workers and leases | Six workers captured the 25 due notices once each. An expired lease was reclaimed and the late worker could neither send nor finish. The reclaimed message stayed unchanged. |
+| Concurrent workers and leases | Six workers captured the 25 due notices once each. An expired lease was reclaimed and the late worker could neither obtain send authorization nor finish. The reclaimed message stayed unchanged. |
 | Interruption and retries (simulated provider) | A crash after acceptance resent an identical request under the same key and produced one provider message. Lost responses, 429, 422, 503, key conflicts, rejected credentials and the 23-hour limit gave the documented states. |
 | Environment isolation | Mismatched workers were refused. Captures could not be requeued, relabelled or accepted. The named environment could not change. QA refused external addresses and production refused captured ones. QA and local configuration stayed offline with provider credentials present. |
 | Permissions | The mailer could execute exactly four functions and read no table. The booking login, anonymous, authenticated and service roles could execute none. Active staff read outcomes without content. Disabled and non-staff accounts read zero rows. |
@@ -110,12 +110,38 @@ Run on 2 January 2027 against the uncommitted F1 changes on `2daa059`. SQL check
 
 The start of the worker after a booking response was not exercised end to end locally, because the application only accepts the hosted Supabase pooler.
 
+## F1.1 corrections and verification
+
+Run on 2 January 2027 against the uncommitted F1.1 changes on `a730765`. Each defect was first reproduced with the unmodified F1 code and schema. The checks used disposable loopback PostgreSQL 18.1 databases and simulated provider responses. No email was sent and no hosted system was contacted.
+
+| Finding | Original problem | Correction | Verification and actual result | Remaining limitation |
+|---|---|---|---|---|
+| F1-01 High | A refused sender stayed in the stored message and paused the queue again after it was corrected | A certain refusal discards the message and adds a `recovery_history` entry. The next attempt composes a new version with a new key. An unknown outcome keeps its message and key. A replaced sender affects only its own row | Passed. Three queued notices recovered after one correction. A still-wrong sender paused again and stayed recoverable. A notice with an unknown outcome repeated its exact request while two others were accepted. A message stored before a sender change was rebuilt without a pause | The operator resumes dispatch. An unresolved notice with a replaced sender ends as `uncertain` and needs review |
+| F1-02 High | Booking configuration failed when email settings were missing | `getDeployment` validates the deployment for bookings. `getServerEnvironment` adds the email checks for the worker and contact form | Passed for local, QA and synthetic production with six missing or invalid email configurations. Branch, project, role, pooler, simulator and demo-mode refusals still hold. Worker and contact returned 503 without a request | Notices wait in the outbox for at most three days |
+| F1-03 Medium | `begin_send` authorized sending after the expiry or the 23-hour window | It checks the lease and both deadlines after acquiring the row lock and ends the row. Deadlines cannot be extended | Passed for each deadline separately, just inside the window and for a lease that ended during a lock wait. Results were `cancelled` without a message and `uncertain` with its message | A request authorized just before a deadline can reach the provider up to ten seconds later. The window leaves an hour of margin |
+| F1-04 Medium | A malformed 200 response was recorded as accepted and the message erased | Acceptance needs a valid message ID in the transport and in the database. Anything else is unknown | Passed for ten malformed, empty or invalid responses. Each kept its message and deadline and was then accepted with the identical request and key | F1 rows accepted without an ID keep that state. The contact form still reports any 2xx as sent and logs it as unknown |
+| F1-05 Medium | The E3.3 check raised 42883 before the migration | The guide uses `to_regprocedure` and returns one named result with its action. The email guide has an equivalent F1 and F1.1 check | Passed. The old query reproduced 42883. The new one returned each of its six results in a database prepared for that state. The grant repair restored `installed` without running the migration | Not run on hosted QA |
+| F1-06 Medium | The roadmap asked for Resend credentials in QA | The roadmap, setup guides and environment example state capture-only QA without provider settings | Passed. QA captured without credentials, ignored present ones and refused `live` | Historical baseline text in roadmap section 1 is unchanged |
+| F1-07 Low | HTTP dates were ignored and long delays cut to one day | Seconds and all three HTTP-date forms are supported and never shortened. A delay past the deadline ends the notice | Passed for 172800 seconds, the three date forms and eleven missing, malformed or past values. Longer delays ended as `cancelled` or `uncertain` according to the earlier outcome | The delay applies to the refused notice. Others continue on their own schedule |
+
+| Further check | Actual result |
+|---|---|
+| TypeScript, ESLint, production build | Passed. The build used an isolated copy without environment files |
+| F1 regression | The 31 original F1 checks passed on the corrected schema, including rollback, replay, six concurrent workers, lease recovery, permissions and QA capture |
+| Stalled worker | An authorized worker and its replacement sent the same key and body. The provider simulation produced one message and the late acknowledgement was refused |
+| Upgrade of an existing F1 database | Seven notices in different states, all reservations, payments, refunds, histories and slots, and every function grant and owner were unchanged |
+| Fresh database | All migrations in order produced the same schema as the upgrade. F1.1 stopped without changes when F1 was missing |
+| E1 fixtures | Slots, reservations, payments, refunds and histories were identical before F1, after F1 and after F1.1 |
+| Setup guide SQL | The role, environment, check and pause statements ran on a local copy. Role creation itself was verified with F1 |
+
+Not exercised: the automatic worker start after a real booking, hosted Supabase and Vercel, and a real provider. Full manual regression and Playwright BDD remain deferred.
+
 ## Pending F1 hosted acceptance
 
 None of these checks has run. Follow the [email setup](./transactional-email-setup.md) after review and authorization, and use fictional bookings.
 
-1. Verify the E3.3 migration, apply F1 and record both results with project, date and evidence. Confirm that the E1 fixtures have no notices.
-2. Before configuring the mailer, make one booking and confirm that it succeeds.
+1. Run the E3.3 check, apply F1 and F1.1, run the F1 check and record every result with project, date and evidence. Confirm that the E1 fixtures have no notices.
+2. Before configuring the mailer, make one booking and confirm that it succeeds. Confirm that QA has no Resend settings.
 3. Book in English and in Slovenian. Confirm two captured rows each, the language, the wording and that the worker started without a manual call.
-4. Call the worker with a correct and a wrong secret, and while paused. Check the logs for personal data.
+4. Call the worker with a correct and a wrong secret. Pause with `dispatch_enabled`, make a booking and confirm that its notices stay queued. Check the logs for personal data.
 5. Ask the owner to approve the English and Slovenian wording.

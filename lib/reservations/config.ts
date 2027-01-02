@@ -1,7 +1,7 @@
 import "server-only";
 
 import {appointmentsDataMode} from "@/lib/appointments/mode";
-import {getServerEnvironment} from "@/lib/server/environment";
+import {getDeployment} from "@/lib/server/environment";
 import {poolUrl, supabaseProject} from "@/lib/server/database-pool";
 
 export function reservationsDataMode() {
@@ -14,7 +14,7 @@ export function reservationsDataMode() {
 }
 
 export function bookingConnections() {
-  const deployment = getServerEnvironment();
+  const deployment = getDeployment();
   const project = supabaseProject();
   if (reservationsDataMode() !== "supabase" || !deployment || !project) throw new Error("Booking unavailable");
   const guest = poolUrl(process.env.BOOKING_DATABASE_URL, "annaguara_booking_guest", project);

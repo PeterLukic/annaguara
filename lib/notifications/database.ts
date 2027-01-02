@@ -9,10 +9,10 @@ import type {ServerEnvironment} from "@/lib/server/environment";
 const claimed = z.object({
   id: z.uuid(), token: z.uuid(), kind: z.enum(notificationKinds), audience: z.enum(["customer", "staff"]),
   locale: z.enum(["en", "sl"]), message: z.record(z.string(), z.unknown()).nullable(),
-  details: z.looseObject({email: z.string().nullish()}).nullable(),
+  details: z.looseObject({email: z.string().nullish()}).nullable(), idempotency_key: z.string().min(1).max(256),
 });
 export type ClaimedNotification = z.infer<typeof claimed>;
-export type Outcome = "captured" | DeliveryResult["outcome"];
+export type Outcome = "captured" | "stale_sender" | DeliveryResult["outcome"];
 
 export function notificationDatabase() {
   const project = supabaseProject();

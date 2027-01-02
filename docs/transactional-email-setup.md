@@ -2,26 +2,40 @@
 
 Phase F1 queues a customer and an administrator notice with every new persistent booking and lets a protected worker capture them in QA. QA and local environments never contact an email provider.
 
-**Status, 2 January 2027.** Implemented and verified locally on `qa`, uncommitted on top of `2daa059`. Hosted application of the F1 migration: not done. Hosted application of its prerequisite `20270101000100`: unverified. [Test evidence](./qa-test-results.md#f1-local-engineering-verification) · [Roadmap](./production-roadmap.md#f-add-reliable-transactional-email)
+**Status.** F1 is committed on `qa` as `a730765` (2 January 2027). F1.1 corrects the findings of its independent review. It is implemented and verified locally, uncommitted on top of `a730765`.
+
+| Migration | Created | Applied to hosted QA | Hosted acceptance |
+|---|---|---|---|
+| `20270101000100` (E3.3) | Yes, committed | Unverified | Pending |
+| `20270102000100` (F1) | Yes, committed | No evidence | Pending |
+| `20270102000200` (F1.1) | Yes, uncommitted | No | Pending |
+
+[F1.1 evidence](./qa-test-results.md#f11-corrections-and-verification) · [F1 evidence](./qa-test-results.md#f1-local-engineering-verification) · [Roadmap](./production-roadmap.md#f-add-reliable-transactional-email)
 
 ## How it works
 
 1. A booking inserts one `reservation_status_history` row. A trigger adds two `email_notifications` rows in the same transaction, so a booking and its notices commit or roll back together. Retrying a booking adds nothing.
 2. The booking action starts the worker after its response. This start is best-effort. Anything it misses stays queued for the next booking or a call to `POST /api/notifications/dispatch`.
-3. The worker leases one row at a time for two minutes, stores the exact message, delivers it and records the outcome. A worker whose lease was taken over can neither send nor record a result.
+3. The worker leases one row at a time for two minutes, stores the exact message, delivers it and records the outcome. Before each send the database checks the lease, the expiry and the retry window again under the row lock.
 
-Bookings need only the migration. With a missing login, secret or environment name, or with dispatch paused, bookings still succeed and their rows wait or expire.
+Bookings need only the migrations. Their configuration is checked separately from email. With missing or invalid email settings, a missing login, secret or environment name, or with dispatch paused, bookings still succeed and their rows wait or expire.
 
 | State | Meaning |
 |---|---|
 | `queued`, `processing` | Waiting for its next attempt, or leased |
 | `captured` | Rendered and stored outside production. Final |
-| `accepted` | Production only. The provider took the message, which does not prove delivery. F3 adds delivery events |
+| `accepted` | Production only. The provider returned a valid message ID. This does not prove delivery. F3 adds delivery events |
 | `failed` | Refused, or ten attempts without a possible acceptance |
 | `uncertain` | Production only. The provider may have accepted it. Check the provider before any replay |
-| `cancelled` | Expired unsent, after three days or at the appointment start, whichever is earlier |
+| `cancelled` | Expired unsent, after three days or at the appointment start, whichever is earlier, or the provider asked for a longer wait than that allows |
 
-**Retries.** Waits grow from one minute to six hours, or follow the provider's `Retry-After` when longer. A timeout or server error may hide an acceptance, so retries reuse the stored message and idempotency key. They stop 23 hours after the first unknown attempt because [Resend keeps keys for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys). Refused credentials or a refused sender pause dispatch and set `paused_code`.
+**Retries.** Waits grow from one minute to six hours, or follow the provider's `Retry-After` (seconds or HTTP date) when longer. That delay is never shortened. If it passes the deadline, the notice ends as `cancelled`, or as `uncertain` when an earlier attempt may have been accepted.
+
+A timeout, a server error or a success response without a valid message ID may hide an acceptance. Such retries repeat the stored message under the same idempotency key. They stop 23 hours after the first unknown attempt because [Resend keeps keys for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys). Retries never move either deadline.
+
+**Refused credentials or sender.** Dispatch pauses and `paused_code` names the reason. If no attempt of that notice can have been accepted, its message is discarded and `recovery_history` records the code, attempt and time. After the operator corrects the configuration and resumes, the worker composes the message again with a new key (`notification-<id>-<version>`). A notice with an unknown earlier attempt keeps its message and key. If that message names a sender that is no longer configured, its refusal affects only that notice and the queue continues.
+
+**Leases and duplicates.** A lease stops a late worker from obtaining send authorization or recording a result in the database. It cannot recall an HTTP request. A worker that was authorized and then stalled may still contact the provider after its lease ends, while a second worker retries. Both requests carry the same message and key, so the provider's idempotency prevents a second email within its 24 hours. A lease alone does not guarantee exactly-once delivery.
 
 **Environment isolation.** These layers are independent:
 
@@ -31,13 +45,39 @@ Bookings need only the migration. With a missing login, secret or environment na
 - Only `APP_ENV=production` on Vercel Production from `main` yields a live transport. That transport also refuses captured addresses.
 - Rows created before an environment is named are never sent.
 
-## 1. Apply the migration in QA
+## 1. Apply the migrations in QA
 
 Requires authorization. Work only in **annaguara-qa**.
 
-1. Run the [E3.3 verification query](./supabase-reservations-setup.md#e33-payment-management). If any column is false, apply `20270101000100_payment_management.sql` first. The F1 migration stops without changes when E3.3 is missing.
-2. Run [20270102000100_email_outbox.sql](../supabase/migrations/20270102000100_email_outbox.sql) once, in full, in the SQL Editor. Existing bookings receive no notices.
-3. Record the version, project reference, date and result in [project status](./project-status.md). Keep `annaguara_notifications` out of the Data API exposed schemas.
+1. Run the [E3.3 check](./supabase-reservations-setup.md#e33-payment-management) and continue only when it returns `installed`. The F1 migration stops without changes when the E3.3 staff function is missing.
+2. Run [20270102000100_email_outbox.sql](../supabase/migrations/20270102000100_email_outbox.sql) once, in full, in the SQL Editor. Existing bookings receive no notices. Then run [20270102000200_email_outbox_corrections.sql](../supabase/migrations/20270102000200_email_outbox_corrections.sql) once, in full. It keeps existing rows, messages and grants.
+3. Check the result. Expect `F1 and F1.1 installed`. `mailer_access` is empty until section 2 and then true. If only `mailer_access` is false, repeat the grants in section 2. Do not run a migration again.
+
+   ```sql
+   with found as (
+     select to_regprocedure('annaguara_notifications.claim(text)') as claim,
+       to_regprocedure('annaguara_notifications.sweep(text)') as sweep,
+       to_regprocedure('annaguara_notifications.begin_send(uuid,uuid,jsonb)') as begin_send,
+       to_regprocedure('annaguara_notifications.finish(uuid,uuid,text,text,text,integer)') as finish,
+       exists(select 1 from pg_trigger where tgrelid=to_regclass('public.reservation_status_history')
+              and tgname='reservation_event_notifications' and tgenabled <> 'D') as booking_trigger,
+       (select count(*) from pg_attribute where attrelid=to_regclass('public.email_notifications')
+        and attname in ('payload_version','recovery_history') and not attisdropped) as f11_columns
+   )
+   select case
+       when to_regnamespace('annaguara_notifications') is null and to_regclass('public.email_notifications') is null then 'F1 missing'
+       when claim is null or sweep is null or begin_send is null or finish is null or not booking_trigger then 'F1 incomplete'
+       when f11_columns=0 then 'F1.1 missing'
+       when f11_columns<2 then 'F1.1 incomplete'
+       else 'F1 and F1.1 installed' end as result,
+     has_function_privilege(to_regrole('annaguara_mailer'),claim,'execute')
+       and has_function_privilege(to_regrole('annaguara_mailer'),sweep,'execute')
+       and has_function_privilege(to_regrole('annaguara_mailer'),begin_send,'execute')
+       and has_function_privilege(to_regrole('annaguara_mailer'),finish,'execute') as mailer_access
+   from found;
+   ```
+
+4. Record both versions, project reference, date and result in [project status](./project-status.md). Keep `annaguara_notifications` out of the Data API exposed schemas.
 
 ## 2. Create the mailer login
 
@@ -76,14 +116,14 @@ select environment, dispatch_enabled, staff_locale, message_retention, status_re
 
 ## 4. Configure Vercel Preview, branch `qa`
 
-Changing these values requires authorization. Redeploy the F1 build afterwards.
+Changing these values requires authorization. Redeploy the F1.1 build afterwards. It requires both migrations. The older F1 build must not run against the corrected schema.
 
 | Variable | QA value |
 |---|---|
 | `NOTIFICATIONS_DATABASE_URL` (new, sensitive) | `postgresql://annaguara_mailer.<PROJECT_REF>:<ENCODED_PASSWORD>@<POOLER_HOST>:6543/postgres` |
 | `CRON_SECRET` (new, sensitive) | A random value of at least 32 characters, used only for QA |
 | `EMAIL_MODE` | Keep `capture` |
-| `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_EMAIL` | Keep unset |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `ADMIN_EMAIL` | Keep unset. QA is capture-only and never needs them |
 
 Use the same pooler host, port and URL rules as `BOOKING_DATABASE_URL`. F1 adds no mode switch. Notices follow `RESERVATIONS_DATA_MODE=supabase`.
 
@@ -113,13 +153,21 @@ Use the same pooler host, port and URL rules as `BOOKING_DATABASE_URL`. F1 adds 
 
 ## Pause and roll back
 
-Pausing keeps bookings and the queue. Queued rows still expire.
+`dispatch_enabled` is the operational pause. It stops every new claim and send authorization, whichever way the worker starts. A request already authorized may still complete. Pausing keeps bookings and the queue. Queued rows still expire.
 
 ```sql
 update public.notification_settings set dispatch_enabled=false, paused_code='operator' where singleton;
 ```
 
-To stop the worker entirely, also revoke the four function grants. To stop creating notices, disable the trigger with `alter table public.reservation_status_history disable trigger reservation_event_notifications`. Bookings made while it is disabled never get a notice. An earlier application build works with the F1 schema. Before any QA fixture reset, delete the outbox rows that refer to the reservations being removed.
+Removing `CRON_SECRET` does not pause dispatch. It only closes the HTTP route, while the trusted callback after each booking calls the worker directly.
+
+After correcting a refused sender or credential, check `paused_code` and resume:
+
+```sql
+update public.notification_settings set dispatch_enabled=true, paused_code=null where singleton;
+```
+
+To stop the worker entirely, also revoke the four function grants. To stop creating notices, disable the trigger with `alter table public.reservation_status_history disable trigger reservation_event_notifications`. Bookings made while it is disabled never get a notice. Application builds from before F1 work with both migrations. To run the older F1 build, pause dispatch first. Before any QA fixture reset, delete the outbox rows that refer to the reservations being removed.
 
 ## Personal data and retention
 
